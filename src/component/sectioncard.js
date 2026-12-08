@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { ToolButtons } from './reportexport';
 
 // ── form section card ─────────────────────────────────────────────────────────
 
@@ -25,13 +26,19 @@ export const sectionIcons = {
 
 // Title row shared by every data-entry form, so Clear / Save sit in the same place with the same look everywhere
 // mobileTotal: shown only on phones, in the Save bar that stays at the bottom of the screen
+// Back goes to the screen opened before this one (the app keeps its screens in the browser history).
+// Print / PDF / Excel work on the records list shown under the form, like the report toolbar.
 export function FormHeader({ icon, title, subtitle, onClear, onSave, saveLabel = 'Save', clearLabel = 'Clear Form', saving = false, onSavePrint, savePrintLabel = 'Save & Print', mobileTotal }) {
+  const headRef = useRef(null);
   return (
-    <div className="form-head flex flex-wrap items-center gap-2 mb-2 pb-1.5 border-b border-gray-200">
+    <div ref={headRef} className="form-head flex flex-wrap items-center gap-2 mb-2 pb-1.5 border-b border-gray-200 bg-white sm:sticky sm:-top-2 sm:z-30 sm:-mx-2.5 sm:px-2.5 sm:pt-2 sm:-mt-2.5 sm:rounded-t-lg sm:shadow-[0_6px_8px_-6px_rgba(0,0,0,0.15)]">
       <span className="form-icon w-8 h-8 shrink-0 rounded-lg bg-slate-700 flex items-center justify-center text-white">{icon}</span>
       <div className="flex-1 min-w-0">
         <h3 className="text-lg font-extrabold text-gray-900 leading-tight">{title}</h3>
         {subtitle && <p className="form-subtitle text-xs text-gray-500">{subtitle}</p>}
+      </div>
+      <div className="form-tools w-full lg:w-auto">
+        <ToolButtons title={title} getRoot={() => headRef.current?.closest('main')} />
       </div>
       <div className="form-actions w-full sm:w-auto sm:ml-auto flex flex-wrap sm:flex-nowrap gap-2">
         {mobileTotal && <div className="form-actions-total w-full sm:hidden">{mobileTotal}</div>}

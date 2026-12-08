@@ -205,3 +205,27 @@ main .report-filters.flush { margin: 0 !important; }
   }
   .sale-form .form-actions button, .purchase-form .form-actions button { padding-top: 12px; padding-bottom: 12px; font-size: 15px; }
 }
+
+/* ── Reports: the table gets the whole screen ──
+   On computers the table no longer scrolls inside a small box: the page scrolls, the
+   Back / Print / PDF / Excel bar stays on top and the table's header row sticks under it.
+   The report's own title is shown in that bar, so its heading row only appears on paper. */
+main .report-heading { display: none !important; }
+@media print { main .report-heading { display: block !important; } }
+@media (min-width: 1024px) {
+  main .report-table-area { flex: none !important; overflow: visible !important; }
+  /* the report column grows with its table instead of squeezing the tabs and filters */
+  main .h-full:has(> .report-table-area) { height: auto !important; }
+  main :has(> .report-table-area) > * { flex-shrink: 0 !important; }
+  main .report-table-area thead.sticky { top: var(--report-bar-h, 34px) !important; }
+}
+
+/* ── Reports, smaller still: thin filter boxes and short cards so more of the report shows ── */
+main .report-cards.px-4, main .report-cards.p-4 { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }
+main .report-cards > div { padding: 0.2rem 0.6rem !important; border-top-width: 3px !important; }
+main .report-cards > div p:first-child { font-size: 10px !important; }
+main .report-cards > div p:nth-child(2) { font-size: 1rem !important; line-height: 1.25 !important; }
+main .report-filters { margin: 0.3rem 1rem !important; padding: 0.35rem 0.6rem !important; row-gap: 0.3rem !important; }
+main .report-filters label { font-size: 11px !important; margin-bottom: 0.1rem !important; }
+main .report-filters input:not([type="date"]):not([type="checkbox"]),
+main .report-filters select { height: 1.75rem !important; font-size: 0.8rem !important; padding: 0 0.45rem !important; }

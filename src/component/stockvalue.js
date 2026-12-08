@@ -63,6 +63,10 @@ export default function StockValue() {
     (!q || [r.name, r.code, r.party].some(v => String(v).toLowerCase().includes(q))));
 
   const inStockRows = rows.filter(r => r.inStock > 0);
+  // the TOTAL line counts every line matching the search, also sold-out lines hidden by "Only designs in stock",
+  // so Bought / Sold always add up to the real purchases and sales
+  const matched = rows.filter(r => !q || [r.name, r.code, r.party].some(v => String(v).toLowerCase().includes(q)));
+  const hiddenCount = matched.length - shown.length;
   const totalPcs    = inStockRows.reduce((a, r) => a + r.inStock, 0);
   const totalCost   = inStockRows.reduce((a, r) => a + r.costValue, 0);
   const totalSale   = inStockRows.reduce((a, r) => a + r.saleValue, 0);
@@ -148,16 +152,16 @@ export default function StockValue() {
             </tr>
           ))}
         </tbody>
-        {shown.length > 0 && (
+        {matched.length > 0 && (
           <tfoot>
             <tr className="bg-gray-100 border-t-2 border-gray-300 font-bold">
-              <td className={td} colSpan={4}>TOTAL — {shown.length} designs</td>
-              <td className={tdR}>{shown.reduce((a, r) => a + r.bought, 0)}</td>
-              <td className={tdR}>{shown.reduce((a, r) => a + r.sold, 0)}</td>
-              <td className={tdR + ' text-blue-700'}>{shown.reduce((a, r) => a + Math.max(0, r.inStock), 0)}</td>
+              <td className={td} colSpan={4}>TOTAL — all {matched.length} lines{hiddenCount > 0 ? ` (${hiddenCount} sold out, not listed)` : ''}</td>
+              <td className={tdR}>{matched.reduce((a, r) => a + r.bought, 0)}</td>
+              <td className={tdR}>{matched.reduce((a, r) => a + r.sold, 0)}</td>
+              <td className={tdR + ' text-blue-700'}>{matched.reduce((a, r) => a + Math.max(0, r.inStock), 0)}</td>
               <td colSpan={2}></td>
-              <td className={tdR + ' text-slate-600'}>{Rs(shown.reduce((a, r) => a + r.costValue, 0))}</td>
-              <td className={tdR + ' text-green-700'}>{Rs(shown.reduce((a, r) => a + r.saleValue, 0))}</td>
+              <td className={tdR + ' text-slate-600'}>{Rs(matched.reduce((a, r) => a + r.costValue, 0))}</td>
+              <td className={tdR + ' text-green-700'}>{Rs(matched.reduce((a, r) => a + r.saleValue, 0))}</td>
             </tr>
           </tfoot>
         )}

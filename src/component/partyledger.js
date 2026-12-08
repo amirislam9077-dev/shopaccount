@@ -56,7 +56,8 @@ export default function PartyLedger() {
         refNo:  r.purchase_no || '',
         party:  r.party_name,
         phone:  r.phone_no || '',
-        details: [r.design_name, r.pieces ? `${parseFloat(r.pieces)} pcs × Rs ${fmtNum(parseFloat(r.wholesale_rate) || 0)}` : '', r.challan_no ? `Challan ${r.challan_no}` : '']
+        name:   String(r.design_name || '').trim(),   // shown in its own column
+        details: [r.pieces ? `${parseFloat(r.pieces)} pcs × Rs ${fmtNum(parseFloat(r.wholesale_rate) || 0)}` : '', r.challan_no ? `Challan ${r.challan_no}` : '']
           .filter(Boolean).join(' · '),
         amount: parseFloat(r.purchase_total) || 0,
       })));
@@ -68,7 +69,8 @@ export default function PartyLedger() {
         refNo:  r.payment_id || '',
         party:  r.party_name,
         paymentType: r.payment_type || '',
-        details: [r.payment_type, r.bank, r.cheque_no ? `Chq ${r.cheque_no}` : '', r.remarks].filter(Boolean).join(' · '),
+        name:   r.payment_type || 'Payment',
+        details: [r.bank, r.cheque_no ? `Chq ${r.cheque_no}` : '', r.remarks].filter(Boolean).join(' · '),
         amount: parseFloat(r.amount) || 0,
       })));
       setLoading(false);
@@ -221,6 +223,7 @@ export default function PartyLedger() {
                 <th className={th}>Date &amp; Time</th>
                 <th className={th}>Entry</th>
                 <th className={th}>Ref No</th>
+                <th className={th}>Design / Type</th>
                 <th className={th}>Details</th>
                 <th className={thR}>Purchase (+)</th>
                 <th className={thR}>Payment (−)</th>
@@ -230,13 +233,13 @@ export default function PartyLedger() {
             <tbody className="divide-y divide-gray-100">
               <tr className="bg-gray-50">
                 <td className={td + ' text-gray-500 whitespace-nowrap'}>{dateFrom ? isoToDisplay(dateFrom) : ''}</td>
-                <td className={td + ' font-semibold text-gray-600'} colSpan={3}>Opening Balance</td>
+                <td className={td + ' font-semibold text-gray-600'} colSpan={4}>Opening Balance</td>
                 <td className={tdR}></td>
                 <td className={tdR}></td>
                 <td className={tdR + ' font-bold'}><BalanceText value={opening} /></td>
               </tr>
               {ledger.length === 0 && (
-                <tr><td colSpan={7} className="px-3 py-6 text-center text-gray-400 text-sm">No entries for {party} in this date range</td></tr>
+                <tr><td colSpan={8} className="px-3 py-6 text-center text-gray-400 text-sm">No entries for {party} in this date range</td></tr>
               )}
               {ledger.map(t => (
                 <tr key={t.type + t.id} className="hover:bg-blue-50">
@@ -245,6 +248,7 @@ export default function PartyLedger() {
                     <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${t.type === 'Purchase' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>{t.type}</span>
                   </td>
                   <td className={td + ' font-mono text-xs text-gray-600'}>{t.refNo}</td>
+                  <td className={td + ` font-semibold whitespace-nowrap ${t.type === 'Purchase' ? 'text-blue-800' : 'text-green-800'}`}>{t.name || '—'}</td>
                   <td className={td + ' text-gray-700'}>{t.details || '—'}</td>
                   <td className={tdR + ' font-semibold text-gray-900'}>{t.type === 'Purchase' ? Rs(t.amount) : ''}</td>
                   <td className={tdR + ' font-semibold text-green-700'}>{t.type === 'Payment' ? Rs(t.amount) : ''}</td>
@@ -254,7 +258,7 @@ export default function PartyLedger() {
             </tbody>
             <tfoot>
               <tr className="bg-gray-100 border-t-2 border-gray-300 font-bold">
-                <td className={td} colSpan={4}>Closing Balance — {dateTo ? isoToDisplay(dateTo) : ''}</td>
+                <td className={td} colSpan={5}>Closing Balance — {dateTo ? isoToDisplay(dateTo) : ''}</td>
                 <td className={tdR}>{Rs(periodPurchase)}</td>
                 <td className={tdR + ' text-green-700'}>{Rs(periodPaid)}</td>
                 <td className={tdR}><BalanceText value={closing} /></td>

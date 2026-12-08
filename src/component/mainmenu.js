@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useState, useEffect, useRef } from 'react';
-import { fmtNum, findDuplicateDesign, titleCase, designKey, nowTime, supplierFinder, timeToDisplay, useClock, withTime } from './format';
+import { fmtNum, findDuplicateDesign, titleCase, designKey, nowTime, supplierFinder, stockAtCost, timeToDisplay, useClock, withTime } from './format';
 import JsBarcode from 'jsbarcode';
 import SaleEntry from './sale';
 import PartyLedger from './partyledger';
@@ -9,6 +9,8 @@ import StockVsPayable from './position';
 import PhoneInput, { withContact, lookupPartyInfo } from './phoneinput';
 import SectionCard, { sectionIcons, FormHeader, formIcons } from './sectioncard';
 import ReportToolbar, { REPORT_START_DATE } from './reportexport';
+import DayBook from './daybook';
+import { downloadBackup } from './backup';
 import { paymentVoucherHtml, printReceipt } from './salebill';
 import { showError, showSuccess } from './toast';
 import BarcodeMini from './barcodemini';
@@ -1920,7 +1922,7 @@ function PaymentEntry({ parties, mode = 'party' }) {
       </div>
 
       {/* ── table panel ── */}
-      <div className="flex-1 overflow-auto">
+      <div className="report-table-area flex-1 overflow-auto">
           {loading ? (
             <div className="p-8 text-center text-gray-400 text-sm">Loading...</div>
           ) : (
@@ -2334,7 +2336,7 @@ function PurchaseReport() {
   return (
     <div className="flex flex-col h-full">
       {/* ── heading ── */}
-      <div className="px-4 pt-4 pb-2 border-b border-gray-100">
+      <div className="report-heading px-4 pt-4 pb-2 border-b border-gray-100">
         <h2 className="text-xl font-bold text-gray-800 tracking-wide">Purchase Report</h2>
       </div>
       {/* ── summary cards ── */}
@@ -2389,7 +2391,7 @@ function PurchaseReport() {
       </div>
 
       {/* ── tab content ── */}
-      <div className="flex-1 overflow-auto">
+      <div className="report-table-area flex-1 overflow-auto">
 
         {/* ALL PURCHASES */}
         {tab === 'all' && (
@@ -2700,7 +2702,7 @@ function PaymentReport() {
   return (
     <div className="flex flex-col h-full">
       {/* ── heading ── */}
-      <div className="px-4 pt-4 pb-2 border-b border-gray-100">
+      <div className="report-heading px-4 pt-4 pb-2 border-b border-gray-100">
         <h2 className="text-xl font-bold text-gray-800 tracking-wide">Payment Report</h2>
       </div>
       {/* summary cards */}
@@ -2759,7 +2761,7 @@ function PaymentReport() {
         ))}
       </div>
 
-      <div className="flex-1 overflow-auto">
+      <div className="report-table-area flex-1 overflow-auto">
 
         {/* ALL PAYMENTS */}
         {tab === 'all' && (
@@ -3076,11 +3078,11 @@ function SaleReport() {
     ['Total Pieces',   totalPcs,         'text-green-700',  totalPcs > 0 ? `Avg ${fmtRs(avgRate)} per piece` : ''],
     ['Gross Sale',     fmtRs(grossSale), 'text-gray-800',   'Before discount'],
     ['Total Discount', fmtRs(totalDiscRs), 'text-red-500',  `${pct(totalDiscRs, grossSale)} of gross sale`],
-    ['Net Sale Amount', fmtRs(totalAmt), 'text-green-600',  topCustomer ? `Top: ${topCustomer.party} · ${fmtRs(topCustomer.amt)}` : ''],
+    ['Net Sale', fmtRs(totalAmt), 'text-green-600',  topCustomer ? `Top: ${topCustomer.party} · ${fmtRs(topCustomer.amt)}` : ''],
     ['Cost of Goods',  fmtRs(totalCost), 'text-slate-600', 'At wholesale (purchase) rate'],
     ['Profit',         fmtRs(profit),    profit >= 0 ? 'text-green-700' : 'text-red-600',
       `${pct(profit, costedSale)} margin on sale${uncosted ? ` · ${uncosted} sale(s) without cost left out` : ''}`],
-    ['Most Profitable Design', designProfit ? designProfit.design : '—', 'text-blue-700',
+    ['Best Design', designProfit ? designProfit.design : '—', 'text-blue-700',
       designProfit ? `${fmtRs(designProfit.profit)} profit` : ''],
   ];
 
@@ -3101,12 +3103,12 @@ function SaleReport() {
   return (
     <div className="flex flex-col h-full">
       {/* ── heading ── */}
-      <div className="flex items-baseline gap-3 px-4 pt-1 pb-2 border-b border-gray-100">
+      <div className="report-heading flex items-baseline gap-3 px-4 pt-1 pb-2 border-b border-gray-100">
         <h2 className="text-lg font-extrabold text-gray-900">Sale Report</h2>
         <span className="text-xs text-gray-500">{dateFrom ? isoToDisplay(dateFrom) : '…'} – {dateTo ? isoToDisplay(dateTo) : '…'}</span>
       </div>
       {/* ── summary cards ── */}
-      <div className="report-cards grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-2 border-b border-gray-100">
+      <div className="report-cards grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2 px-4 py-2 border-b border-gray-100">
         {summaryCards.map(([label, value, color, sub]) => (
           <div key={label} className={`rounded-lg border shadow-sm px-3 py-1.5 ${label === 'Profit' ? 'bg-green-50 border-green-300' : 'bg-white border-gray-200'}`}>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</p>
@@ -3157,7 +3159,7 @@ function SaleReport() {
       </div>
 
       {/* ── tab content ── */}
-      <div className="flex-1 overflow-auto">
+      <div className="report-table-area flex-1 overflow-auto">
 
         {/* ALL SALES */}
         {tab === 'all' && (
@@ -3389,6 +3391,20 @@ function StockReport({ initialTab = 'stock' }) {
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState(initialTab); // stock | summary | date | party | design | transactions
+  // Stock Ledger: the line opened on its own page (its purchases and sales). Opening it is a browser-history
+  // step, so Back (the red button or the browser's) returns to the full stock list.
+  const [openStock, setOpenStock] = useState(() => window.history.state?.ksStock || null);
+  useEffect(() => {
+    const onPop = e => setOpenStock(e.state?.ksStock || null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const openStockLine = key => {
+    const st = window.history.state || {};
+    window.history.pushState({ ...st, ksIdx: (st.ksIdx || 0) + 1, ksStock: key }, '');
+    setOpenStock(key);
+    document.querySelector('main')?.scrollTo(0, 0);
+  };
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [partyFilter, setPartyFilter] = useState('');
@@ -3516,8 +3532,8 @@ function StockReport({ initialTab = 'stock' }) {
     // Latest purchase record for this design (highest id = most recent)
     const designPurs = purchases.filter(p => p.design === design).sort((a, b) => b.id - a.id);
     const designCode = designPurs[0]?.designCode || '';
-    const latestWsRate = designPurs[0]?.wsRate || 0;
-    return { design, designCode, purPcs, salPcs, purTotal, salTotal, discountRs, closing: purPcs - salPcs, latestWsRate };
+    const avgCost = getDesignPurRate(design);   // average purchase cost per piece, like the Stock Value report
+    return { design, designCode, purPcs, salPcs, purTotal, salTotal, discountRs, closing: purPcs - salPcs, avgCost };
   }).filter(d => d.purPcs > 0 || d.salPcs > 0).sort((a, b) => b.purTotal - a.purTotal);
 
   const totalPurPcs = filteredPur.reduce((a, p) => a + p.pieces, 0);
@@ -3526,7 +3542,6 @@ function StockReport({ initialTab = 'stock' }) {
   const totalSalAmt = filteredSal.reduce((a, s) => a + s.total, 0);
   const totalCost   = filteredSal.reduce((a, s) => a + s.pieces * getDesignPurRate(s.design), 0);
   const totalClosing = totalPurPcs - totalSalPcs;
-  const totalStockValue = designWise.reduce((a, d) => a + d.closing * d.latestWsRate, 0);
 
   const iCls = 'px-2 py-1.5 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs';
   const lCls = 'block text-xs font-medium text-gray-600 mb-1';
@@ -3588,6 +3603,15 @@ function StockReport({ initialTab = 'stock' }) {
       || designKey(a.supplier).localeCompare(designKey(b.supplier)));
   })();
 
+  // Stock value worked out like the Stock Value report: per supplier + design, the pieces still in stock
+  // at that supplier's average purchase cost (a design sold more than bought counts as none in stock)
+  const totalStockValue = ledgerGroups.reduce((a, g) => {
+    const inPcs = g.pur.reduce((x, p) => x + p.pieces, 0);
+    const outPcs = g.sal.reduce((x, p) => x + p.pieces, 0);
+    const cost = g.pur.reduce((x, p) => x + (p.total || p.pieces * p.wsRate), 0);
+    return a + Math.max(0, inPcs - outPcs) * (inPcs > 0 ? cost / inPcs : 0);
+  }, 0);
+
   const tabs = [
     { id: 'stock', label: 'Stock Ledger' },
     { id: 'summary', label: 'Stock Summary' },
@@ -3603,7 +3627,7 @@ function StockReport({ initialTab = 'stock' }) {
   return (
     <div className="space-y-4">
       {/* Heading */}
-      <div className="px-1 pt-2">
+      <div className="report-heading px-1 pt-2">
         <h2 className="text-lg font-bold text-gray-800">{tab === 'summary' ? 'Stock Summary' : 'Stock Ledger'}</h2>
       </div>
       {/* Header Cards */}
@@ -3667,142 +3691,134 @@ function StockReport({ initialTab = 'stock' }) {
         <div className="overflow-x-auto">
           {/* ── Stock Ledger tab ── */}
           {tab === 'stock' && (() => {
-            let grandTotPurPcs = 0, grandTotSalPcs = 0, grandTotPurAmt = 0, grandTotSalAmt = 0;
-
-            return (
-              <div className="divide-y divide-gray-300">
-                {ledgerGroups.length === 0 && (
-                  <div className="px-3 py-8 text-center text-gray-400 text-xs">No stock data found</div>
-                )}
-                {ledgerGroups.map(({ key, design, supplier, pur: dPur, sal: dSal }) => {
-                  const purInfo = purchases.find(p => designKey(p.design) === designKey(design) && designKey(p.party) === designKey(supplier));
-                  const wsRate   = purInfo?.wsRate   || 0;
-                  const saleRate = purInfo?.saleRate  || 0;
-                  const designCode = purInfo?.designCode || dSal[0]?.designCode || '';
-
-                  // Merge all transactions sorted by date then type (purchase before sale)
-                  const txns = [
-                    ...dPur.map(p => ({ ...p, _type: 'IN' })),
-                    ...dSal.map(s => ({ ...s, _type: 'OUT' })),
-                  ].sort((a, b) => {
-                    if (a.date < b.date) return -1;
-                    if (a.date > b.date) return 1;
-                    return a._type === 'IN' ? -1 : 1;
-                  });
-
-                  // Running balance
-                  let balance = 0;
-                  const rows = txns.map(t => {
-                    if (t._type === 'IN') balance += t.pieces;
-                    else balance -= t.pieces;
-                    return { ...t, balance };
-                  });
-
-                  const totPurPcs = dPur.reduce((a, p) => a + p.pieces, 0);
-                  const totSalPcs = dSal.reduce((a, s) => a + s.pieces, 0);
-                  const totPurAmt = dPur.reduce((a, p) => a + p.total, 0);
-                  const totSalAmt = dSal.reduce((a, s) => a + s.total, 0);
-                  const closing   = totPurPcs - totSalPcs;
-                  grandTotPurPcs += totPurPcs;
-                  grandTotSalPcs += totSalPcs;
-                  grandTotPurAmt += totPurAmt;
-                  grandTotSalAmt += totSalAmt;
-
-                  return (
-                    <div key={key} className="mb-1">
-                      {/* Supplier + design header */}
-                      <div className="flex items-center gap-3 px-3 py-2 bg-gray-800 text-white">
-                        <span className="font-bold text-sm">{design}</span>
-                        <span className="stock-supplier text-xs font-bold bg-white text-gray-900 rounded px-2 py-0.5">{supplier || 'Supplier not known'}</span>
-                        <span className="text-gray-400 text-xs">{designCode}</span>
-                        <span className="ml-2 text-xs bg-blue-700 rounded px-2 py-0.5">W/S Rs {fmtNum(wsRate)}</span>
-                        <span className="text-xs bg-green-700 rounded px-2 py-0.5">Sale Rs {fmtNum(saleRate)}</span>
-                        <span className={`ml-auto text-xs font-bold px-2 py-0.5 rounded ${closing > 0 ? 'bg-blue-600' : 'bg-red-600'}`}>
-                          Closing: {closing} pcs
-                        </span>
-                      </div>
-                      {/* Ledger table */}
-                      <PagedTable><table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-gray-100">
-                            <th className="px-3 py-1.5 text-left font-semibold text-gray-600 whitespace-nowrap">Date &amp; Time</th>
-                            <th className="px-3 py-1.5 text-left font-semibold text-gray-600 whitespace-nowrap">Party</th>
-                            <th className="px-3 py-1.5 text-left font-semibold text-gray-600 whitespace-nowrap">Ref No</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-blue-700 bg-blue-50 whitespace-nowrap">IN (Pcs)</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-blue-700 bg-blue-50 whitespace-nowrap">Rate</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-blue-700 bg-blue-50 whitespace-nowrap">IN Amount</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-green-700 bg-green-50 whitespace-nowrap">OUT (Pcs)</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-green-700 bg-green-50 whitespace-nowrap">Rate</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-green-700 bg-green-50 whitespace-nowrap">OUT Amount</th>
-                            <th className="px-3 py-1.5 text-center font-semibold text-blue-700 bg-blue-50 whitespace-nowrap">Balance</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                          {rows.map((row, i) => (
-                            <tr key={i} className={row._type === 'IN' ? 'bg-blue-50 border-l-4 border-blue-400' : 'bg-green-50 border-l-4 border-green-400'}>
-                              <td className={`px-3 py-1.5 font-semibold whitespace-nowrap ${row._type === 'IN' ? 'text-blue-800' : 'text-green-800'}`}>{withTime(isoToDisplay(row.date), row.time)}</td>
-                              <td className={`px-3 py-1.5 whitespace-nowrap font-medium ${row._type === 'IN' ? 'text-blue-700' : 'text-green-700'}`}>{row.party}</td>
-                              <td className="px-3 py-1.5 text-gray-400 whitespace-nowrap">
-                                {row._type === 'IN' ? row.purchaseNo || row.challanNo || '—' : row.saleId || '—'}
-                              </td>
-                              {/* IN cols */}
-                              <td className={`px-3 py-1.5 text-center font-bold ${row._type === 'IN' ? 'text-blue-700 bg-blue-100' : 'text-gray-300 bg-white'}`}>
-                                {row._type === 'IN' ? row.pieces : '—'}
-                              </td>
-                              <td className={`px-3 py-1.5 text-center ${row._type === 'IN' ? 'text-blue-600 bg-blue-100' : 'text-gray-300 bg-white'}`}>
-                                {row._type === 'IN' ? `Rs ${fmtNum(row.wsRate)}` : '—'}
-                              </td>
-                              <td className={`px-3 py-1.5 text-center font-bold ${row._type === 'IN' ? 'text-blue-900 bg-blue-200' : 'text-gray-300 bg-white'}`}>
-                                {row._type === 'IN' ? `Rs ${fmtNum(row.total)}` : '—'}
-                              </td>
-                              {/* OUT cols */}
-                              <td className={`px-3 py-1.5 text-center font-bold ${row._type === 'OUT' ? 'text-green-700 bg-green-100' : 'text-gray-300 bg-white'}`}>
-                                {row._type === 'OUT' ? row.pieces : '—'}
-                              </td>
-                              <td className={`px-3 py-1.5 text-center ${row._type === 'OUT' ? 'text-green-600 bg-green-100' : 'text-gray-300 bg-white'}`}>
-                                {row._type === 'OUT' ? `Rs ${fmtNum(row.saleRate)}` : '—'}
-                              </td>
-                              <td className={`px-3 py-1.5 text-center font-bold ${row._type === 'OUT' ? 'text-green-900 bg-green-200' : 'text-gray-300 bg-white'}`}>
-                                {row._type === 'OUT' ? `Rs ${fmtNum(row.total)}` : '—'}
-                              </td>
-                              {/* Running balance */}
-                              <td className={`px-3 py-1.5 text-center font-bold bg-blue-50 ${row.balance > 0 ? 'text-blue-700' : 'text-red-600'}`}>
-                                {row.balance}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                        {/* Design subtotal */}
-                        <tfoot>
-                          <tr className="bg-gray-200 border-t-2 border-gray-400 font-bold text-xs">
-                            <td colSpan={3} className="px-3 py-1.5 text-gray-700">
-                              Total — {dPur.length} purchase{dPur.length !== 1 ? 's' : ''}, {dSal.length} sale{dSal.length !== 1 ? 's' : ''}
-                            </td>
-                            <td className="px-3 py-1.5 text-center text-blue-800 bg-blue-100">{totPurPcs}</td>
-                            <td className="px-3 py-1.5 text-center text-blue-700 bg-blue-100">—</td>
-                            <td className="px-3 py-1.5 text-center text-blue-900 bg-blue-200">Rs {fmtNum(totPurAmt)}</td>
-                            <td className="px-3 py-1.5 text-center text-green-800 bg-green-100">{totSalPcs}</td>
-                            <td className="px-3 py-1.5 text-center text-green-700 bg-green-100">—</td>
-                            <td className="px-3 py-1.5 text-center text-green-900 bg-green-200">Rs {fmtNum(totSalAmt)}</td>
-                            <td className={`px-3 py-1.5 text-center bg-blue-100 ${closing > 0 ? 'text-blue-800' : 'text-red-700'}`}>{closing}</td>
-                          </tr>
-                        </tfoot>
-                      </table></PagedTable>
-                    </div>
-                  );
-                })}
-                {/* Grand Total */}
-                {ledgerGroups.length > 0 && (
-                  <div className="px-3 py-2 bg-gray-900 text-white flex gap-6 text-xs font-bold">
-                    <span>GRAND TOTAL</span>
-                    <span className="text-blue-300">IN: {grandTotPurPcs} pcs · Rs {fmtNum(grandTotPurAmt)}</span>
-                    <span className="text-green-300">OUT: {grandTotSalPcs} pcs · Rs {fmtNum(grandTotSalAmt)}</span>
-                    <span className={`${grandTotPurPcs - grandTotSalPcs > 0 ? 'text-blue-300' : 'text-red-400'}`}>
-                      CLOSING: {grandTotPurPcs - grandTotSalPcs} pcs
-                    </span>
+            // One line per design + supplier: pieces in, pieces out and the balance.
+            // A click on a line opens its purchases and sales with the running balance.
+            // One design's page: when stock came in, when it went out, and the balance after each.
+            // Party, bill number, rate and amount sit together in one line of text.
+            const ledgerCard = ({ key, design, supplier, pur: dPur, sal: dSal }) => {
+              const txns = [
+                ...dPur.map(p => ({ ...p, _type: 'IN' })),
+                ...dSal.map(x => ({ ...x, _type: 'OUT' })),
+              ].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x._type === 'IN' ? -1 : 1));
+              let balance = 0;
+              const rows = txns.map(t => ({ ...t, balance: (balance += t._type === 'IN' ? t.pieces : -t.pieces) }));
+              const totIn = dPur.reduce((x, p) => x + p.pieces, 0);
+              const totOut = dSal.reduce((x, p) => x + p.pieces, 0);
+              const detail = r => r._type === 'IN'
+                ? `Purchase from ${r.party || '—'} · ${r.purchaseNo || r.challanNo || '—'} · ${fmtNum(r.pieces)} pcs × Rs ${fmtNum(r.wsRate)} = Rs ${fmtNum(r.total)}`
+                : `Sold to ${r.party || '—'} · ${r.saleId || '—'} · ${fmtNum(r.pieces)} pcs × Rs ${fmtNum(r.saleRate)} = Rs ${fmtNum(r.total)}`;
+              const th = 'px-3 py-2 text-xs font-bold text-white whitespace-nowrap';
+              return (
+                <div key={key} className="rounded-lg border border-gray-200 overflow-hidden bg-white">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 bg-slate-800 text-white">
+                    <span className="text-base font-extrabold">{design}</span>
+                    <span className="text-sm text-slate-300">from {supplier || 'supplier not known'}</span>
                   </div>
-                )}
+                  <table className="w-full text-sm">
+                    <thead className="bg-blue-700">
+                      <tr>
+                        <th className={th + ' text-left w-40'}>Date</th>
+                        <th className={th + ' text-left'}>Detail</th>
+                        <th className={th + ' text-center w-24 bg-blue-800'}>IN</th>
+                        <th className={th + ' text-center w-24 bg-green-700'}>OUT</th>
+                        <th className={th + ' text-center w-24 bg-slate-800'}>Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={i} className={`border-b border-gray-100 ${r._type === 'IN' ? 'bg-blue-50/60' : 'bg-white'}`}>
+                          <td className="px-3 py-2 whitespace-nowrap text-gray-700">{withTime(isoToDisplay(r.date), r.time)}</td>
+                          <td className={`px-3 py-2 ${r._type === 'IN' ? 'text-blue-900' : 'text-gray-800'}`}>{detail(r)}</td>
+                          <td className="px-3 py-2 text-center font-bold text-blue-700">{r._type === 'IN' ? fmtNum(r.pieces) : ''}</td>
+                          <td className="px-3 py-2 text-center font-bold text-green-700">{r._type === 'OUT' ? fmtNum(r.pieces) : ''}</td>
+                          <td className={`px-3 py-2 text-center font-extrabold ${r.balance > 0 ? 'text-slate-900' : 'text-red-600'}`}>{fmtNum(r.balance)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-gray-900 text-white font-bold">
+                        <td colSpan={2} className="px-3 py-2 text-xs">TOTAL — {dPur.length} purchase{dPur.length !== 1 ? 's' : ''}, {dSal.length} sale{dSal.length !== 1 ? 's' : ''}</td>
+                        <td className="px-3 py-2 text-center text-blue-200">{fmtNum(totIn)}</td>
+                        <td className="px-3 py-2 text-center text-green-200">{fmtNum(totOut)}</td>
+                        <td className={`px-3 py-2 text-center ${totIn - totOut >= 0 ? 'text-white' : 'text-red-300'}`}>{fmtNum(totIn - totOut)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              );
+            };
+            const lines = ledgerGroups.map(g => {
+              const inPcs  = g.pur.reduce((a, p) => a + p.pieces, 0);
+              const outPcs = g.sal.reduce((a, x) => a + x.pieces, 0);
+              const info = purchases.find(p => designKey(p.design) === designKey(g.design) && designKey(p.party) === designKey(g.supplier));
+              return { g, inPcs, outPcs, balance: inPcs - outPcs, code: info?.designCode || g.sal[0]?.designCode || '' };
+            });
+            const totIn = lines.reduce((a, l) => a + l.inPcs, 0);
+            const totOut = lines.reduce((a, l) => a + l.outPcs, 0);
+            // one design opened: only its own page, nothing else under it
+            const opened = openStock && lines.find(l => l.g.key === openStock);
+            if (opened) return (
+              <div className="p-2 space-y-2">
+                <button type="button" onClick={() => window.history.back()}
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#c0392b] border border-[#a93226] rounded-md hover:bg-[#a93226]">
+                  ‹ All stock
+                </button>
+                <div className="grid grid-cols-3 gap-2 max-w-xl">
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5"><p className="text-[10px] font-bold uppercase text-blue-800">IN (Pcs)</p><p className="text-xl font-extrabold text-blue-700">{fmtNum(opened.inPcs)}</p></div>
+                  <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-1.5"><p className="text-[10px] font-bold uppercase text-green-800">OUT (Pcs)</p><p className="text-xl font-extrabold text-green-700">{fmtNum(opened.outPcs)}</p></div>
+                  <div className="rounded-lg border border-slate-300 bg-white px-3 py-1.5"><p className="text-[10px] font-bold uppercase text-slate-700">Balance</p><p className={`text-xl font-extrabold ${opened.balance > 0 ? 'text-slate-900' : 'text-red-600'}`}>{fmtNum(opened.balance)}</p></div>
+                </div>
+                {ledgerCard(opened.g)}
               </div>
+            );
+            const th = 'px-3 py-2 text-left text-xs font-bold text-white whitespace-nowrap';
+            return (
+              <table className="stock-lines w-full text-sm">
+                <thead className="bg-blue-700">
+                  <tr>
+                    <th className={th}>#</th>
+                    <th className={th}>Design</th>
+                    <th className={th}>Party</th>
+                    <th className={th}>Design Code</th>
+                    <th className={th + ' text-center bg-blue-800'}>IN (Pcs)</th>
+                    <th className={th + ' text-center bg-green-700'}>OUT (Pcs)</th>
+                    <th className={th + ' text-center bg-slate-800'}>Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.length === 0 && (
+                    <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-400 text-xs">No stock data found</td></tr>
+                  )}
+                  {lines.map((l, i) => {
+                    return (
+                      <React.Fragment key={l.g.key}>
+                        <tr onClick={() => openStockLine(l.g.key)} title="Click to see its purchases and sales"
+                          className={`cursor-pointer border-b border-gray-100 ${i % 2 ? 'bg-gray-50 hover:bg-blue-50' : 'bg-white hover:bg-blue-50'}`}>
+                          <td className="px-3 py-2 text-xs text-gray-400">{i + 1}</td>
+                          <td className="px-3 py-2 font-bold text-blue-800 whitespace-nowrap">
+                            <span className="inline-block w-4 text-gray-500">▸</span>{l.g.design}
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{l.g.supplier || 'Supplier not known'}</td>
+                          <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{l.code}</td>
+                          <td className="px-3 py-2 text-center font-bold text-blue-700 bg-blue-50">{fmtNum(l.inPcs)}</td>
+                          <td className="px-3 py-2 text-center font-bold text-green-700 bg-green-50">{fmtNum(l.outPcs)}</td>
+                          <td className={`px-3 py-2 text-center font-extrabold ${l.balance > 0 ? 'text-slate-900' : 'text-red-600'}`}>{fmtNum(l.balance)}</td>
+                        </tr>
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+                {lines.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-gray-900 text-white font-bold">
+                      <td colSpan={4} className="px-3 py-2 text-xs">TOTAL — {lines.length} stock lines</td>
+                      <td className="px-3 py-2 text-center text-blue-200">{fmtNum(totIn)}</td>
+                      <td className="px-3 py-2 text-center text-green-200">{fmtNum(totOut)}</td>
+                      <td className={`px-3 py-2 text-center ${totIn - totOut >= 0 ? 'text-white' : 'text-red-300'}`}>{fmtNum(totIn - totOut)}</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
             );
           })()}
 
@@ -4050,7 +4066,7 @@ function StockReport({ initialTab = 'stock' }) {
             <PagedTable><table className="min-w-full">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  {['#', 'Design Name', 'Design Code', 'Purchase Pcs', 'Sale Pcs', 'Closing Stock', 'Purchase Price', 'Stock Value'].map(h => (
+                  {['#', 'Design Name', 'Design Code', 'Purchase Pcs', 'Sale Pcs', 'Closing Stock', 'Avg Cost / Pc', 'Stock Value'].map(h => (
                     <th key={h} className={thCls}>{h}</th>
                   ))}
                 </tr>
@@ -4060,7 +4076,7 @@ function StockReport({ initialTab = 'stock' }) {
                   <tr><td colSpan={8} className="px-3 py-8 text-center text-gray-400 text-xs">No design data found</td></tr>
                 )}
                 {designWise.map((d, i) => {
-                  const stockValue = d.closing * d.latestWsRate;
+                  const stockValue = Math.max(0, d.closing) * d.avgCost;
                   return (
                     <tr key={d.design} className={`hover:bg-blue-50 ${d.closing <= 0 ? 'bg-red-50' : ''}`}>
                       <td className={tdCls + ' text-gray-400'}>{i + 1}</td>
@@ -4069,7 +4085,7 @@ function StockReport({ initialTab = 'stock' }) {
                       <td className={`${tdCls} text-blue-700 font-semibold text-center`}>{d.purPcs}</td>
                       <td className={`${tdCls} text-green-700 font-semibold text-center`}>{d.salPcs}</td>
                       <td className={`${tdCls} font-bold text-center ${d.closing > 0 ? 'text-blue-700' : 'text-red-600'}`}>{d.closing}</td>
-                      <td className={`${tdCls} text-gray-700 whitespace-nowrap`}>Rs {d.latestWsRate.toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
+                      <td className={`${tdCls} text-gray-700 whitespace-nowrap`}>Rs {d.avgCost.toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
                       <td className={`${tdCls} font-bold whitespace-nowrap ${stockValue > 0 ? 'text-slate-600' : 'text-gray-400'}`}>Rs {stockValue.toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
                     </tr>
                   );
@@ -4568,6 +4584,7 @@ function SummaryReportForm({ products, parties }) {
           total: parseFloat(r.sale_total) || 0,
           designName: r.design_name,
           designCode: r.design_code,
+          barcode: r.barcode,
         };
       })))
       .catch(() => {});
@@ -4600,16 +4617,13 @@ function SummaryReportForm({ products, parties }) {
   const profit = totals.saleTotal - totals.purchaseTotal;
   const profitPercent = totals.purchaseTotal > 0 ? ((profit / totals.purchaseTotal) * 100).toFixed(2) : 0;
 
-  // Stock Value = closing stock × latest wholesale_rate per design (all-time, not date-filtered)
-  const allDesignNames = [...new Set(products.map(p => p.designName).filter(Boolean))];
-  const stockValue = allDesignNames.reduce((total, design) => {
-    const purRecs = products.filter(p => p.designName === design).sort((a, b) => b.id - a.id);
-    const latestWsRate = parseFloat(purRecs[0]?.wholeSaleRate) || 0;
-    const totalPurPcs = products.filter(p => p.designName === design).reduce((a, p) => a + (parseFloat(p.pieces) || 0), 0);
-    const totalSalPcs = sales.filter(s => s.designName === design).reduce((a, s) => a + (s.pieces || 0), 0);
-    const closing = totalPurPcs - totalSalPcs;
-    return total + (closing > 0 ? closing * latestWsRate : 0);
-  }, 0);
+  // Stock Value (all-time, not date-filtered): same method as the Stock Value report
+  const stockValue = stockAtCost(
+    products.map(p => ({ party: p.partyName, design: p.designName, designCode: p.designCode, barcode: p.barcode,
+      pieces: parseFloat(p.pieces) || 0,
+      cost: parseFloat(p.totalRs) || (parseFloat(p.pieces) || 0) * (parseFloat(p.wholeSaleRate) || 0) })),
+    sales.map(s => ({ design: s.designName, designCode: s.designCode, barcode: s.barcode, pieces: s.pieces || 0 })),
+  ).value;
 
   const partySummary = parties.map(party => {
     const partyProducts = filteredProducts.filter(p => p.partyName === party.name);
@@ -4849,12 +4863,33 @@ function SummaryReportForm({ products, parties }) {
 export default function MainMenu() {
   const [activeView, setActiveView] = useState('sales-data-entry');
   const mainRef = useRef(null);
+  // every screen change is a browser-history step: Back / the browser's back button return to the previous screen
+  const viewRef = useRef(activeView);
+  const fromHistory = useRef(false);
+  useEffect(() => {
+    viewRef.current = activeView;
+    if (fromHistory.current) { fromHistory.current = false; return; }
+    const st = window.history.state;
+    if (!st || !st.ksView) window.history.replaceState({ ksView: activeView, ksIdx: 0 }, '');
+    else if (st.ksView !== activeView) window.history.pushState({ ksView: activeView, ksIdx: (st.ksIdx || 0) + 1 }, '');
+  }, [activeView]);
+  useEffect(() => {
+    const onPop = e => {
+      const view = e.state && e.state.ksView;
+      if (!view || view === viewRef.current) return;
+      fromHistory.current = true;
+      setActiveView(view);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   // phones/tablets: the sidebar is a slide-in drawer opened from the header
   const [menuOpen, setMenuOpen] = useState(false);
   const go = view => { setActiveView(view); setMenuOpen(false); };
   // sidebar groups work as an accordion so the menu fits the screen; the open page's group starts open
   const groupOf = v => (['purchase-data-entry', 'sales-data-entry', 'party-payment', 'expenses'].includes(v) ? 'data'
-    : ['purchase-report', 'sales-report', 'payment-report'].includes(v) ? 'reports' : null);
+    : ['purchase-report', 'sales-report'].includes(v) ? 'reports'
+    : ['stock-ledger', 'stock-summary', 'stock-value', 'stock-vs-payable'].includes(v) ? 'stock' : null);
   const [openGroup, setOpenGroup] = useState(() => groupOf(activeView));
   useEffect(() => { const g = groupOf(activeView); if (g) setOpenGroup(g); }, [activeView]);
   const viewTitles = {
@@ -4862,16 +4897,17 @@ export default function MainMenu() {
     'sales-data-entry':    ['Data Entry', 'Sales Data Entry'],
     'party-payment':       ['Data Entry', 'Party Payment'],
     'expenses':            ['Data Entry', 'Expenses'],
-    'purchase-report':     ['All Reports', 'Purchase Report'],
-    'sales-report':        ['All Reports', 'Sales Report'],
-    'payment-report':      ['All Reports', 'Payment Report'],
-    'stock-ledger':        ['Reports', 'Stock Ledger'],
-    'stock-summary':       ['Reports', 'Stock Summary'],
-    'stock-value':         ['Reports', 'Stock Value'],
-    'stock-vs-payable':    ['Reports', 'Stock vs Dues'],
+    'purchase-report':     ['Sales & Purchase Report', 'Purchase Report'],
+    'sales-report':        ['Sales & Purchase Report', 'Sales Report'],
+    'payment-report':      ['Reports', 'Payment Report'],
+    'stock-ledger':        ['Stock Report', 'Stock Ledger'],
+    'stock-summary':       ['Stock Report', 'Stock Summary'],
+    'stock-value':         ['Stock Report', 'Stock Value'],
+    'stock-vs-payable':    ['Stock Report', 'Stock vs Dues'],
     'party-ledger':        ['Reports', 'Party Ledger'],
     'profit-loss':         ['Reports', 'Profit and Loss'],
     'summary-report':      ['Reports', 'Summary Report'],
+    'day-book':            ['Reports', 'Daily Book'],
   };
   const [products, setProducts] = useState([]);
   const [nextId, setNextId] = useState(generateId(1));
@@ -4923,7 +4959,35 @@ export default function MainMenu() {
     }
   }
 
+  // Backup: one Excel file with all purchases, sales, payments and parties
+  const [backingUp, setBackingUp] = useState(false);
+  const takeBackup = async () => {
+    if (backingUp) return;
+    setBackingUp(true);
+    try {
+      const what = await downloadBackup();
+      showSuccess('Backup downloaded', what);
+    } catch (err) {
+      showError('Backup failed', err.message);
+    }
+    setBackingUp(false);
+  };
   const navIcons = {
+    payment: (
+      <svg className="w-3.5 h-3.5 text-current" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+      </svg>
+    ),
+    dayBook: (
+      <svg className="w-3.5 h-3.5 text-current" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13C10.832 18.477 9.246 18 7.5 18S4.168 18.477 3 19.253v-13C4.168 5.477 5.754 5 7.5 5s3.332.477 4.5 1.253m0 0C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+      </svg>
+    ),
+    backup: (
+      <svg className="w-3.5 h-3.5 text-current" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+      </svg>
+    ),
     stockVsPayable: (
       <svg className="w-3.5 h-3.5 text-current" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
@@ -5008,6 +5072,7 @@ export default function MainMenu() {
       case 'party-ledger': return <PartyLedger />;
       case 'profit-loss': return <ProfitLossReport />;
       case 'summary-report': return <SummaryReportForm products={products} parties={parties} />;
+      case 'day-book': return <DayBook />;
       default: return null;
     }
   }
@@ -5066,19 +5131,23 @@ export default function MainMenu() {
               <SubNavItem label="Payment / Expenses" active={activeView === 'party-payment' || activeView === 'expenses'} onClick={() => go('party-payment')} />
             </NavItem>
 
-            <NavItem icon={navIcons.reports} label="All Reports" open={openGroup === 'reports'} onToggle={() => setOpenGroup(g => g === 'reports' ? null : 'reports')} active={['purchase-report','sales-report','payment-report'].includes(activeView)}>
+            <NavItem icon={navIcons.reports} label="Sales & Purchase Report" open={openGroup === 'reports'} onToggle={() => setOpenGroup(g => g === 'reports' ? null : 'reports')} active={['purchase-report','sales-report'].includes(activeView)}>
               <SubNavItem label="Purchase Report" active={activeView === 'purchase-report'} onClick={() => go('purchase-report')} />
               <SubNavItem label="Sales Report" active={activeView === 'sales-report'} onClick={() => go('sales-report')} />
-              <SubNavItem label="Payment Report" active={activeView === 'payment-report'} onClick={() => go('payment-report')} />
             </NavItem>
 
-            <NavItem icon={navIcons.stockLedger} label="Stock Ledger" active={activeView === 'stock-ledger'} onClick={() => go('stock-ledger')} />
-            <NavItem icon={navIcons.stockLedger} label="Stock Summary" active={activeView === 'stock-summary'} onClick={() => go('stock-summary')} />
-            <NavItem icon={navIcons.stockValue} label="Stock Value" active={activeView === 'stock-value'} onClick={() => go('stock-value')} />
-            <NavItem icon={navIcons.stockVsPayable} label="Stock vs Dues" active={activeView === 'stock-vs-payable'} onClick={() => go('stock-vs-payable')} />
+            <NavItem icon={navIcons.stockValue} label="Stock Report" open={openGroup === 'stock'} onToggle={() => setOpenGroup(g => g === 'stock' ? null : 'stock')} active={['stock-ledger','stock-summary','stock-value','stock-vs-payable'].includes(activeView)}>
+              <SubNavItem label="Stock Ledger" active={activeView === 'stock-ledger'} onClick={() => go('stock-ledger')} />
+              <SubNavItem label="Stock Summary" active={activeView === 'stock-summary'} onClick={() => go('stock-summary')} />
+              <SubNavItem label="Stock Value" active={activeView === 'stock-value'} onClick={() => go('stock-value')} />
+              <SubNavItem label="Stock vs Dues" active={activeView === 'stock-vs-payable'} onClick={() => go('stock-vs-payable')} />
+            </NavItem>
+            <NavItem icon={navIcons.payment} label="Payment Report" active={activeView === 'payment-report'} onClick={() => go('payment-report')} />
             <NavItem icon={navIcons.partyLedger} label="Party Ledger" active={activeView === 'party-ledger'} onClick={() => go('party-ledger')} />
             <NavItem icon={navIcons.profitLoss} label="Profit and Loss" active={activeView === 'profit-loss'} onClick={() => go('profit-loss')} />
             <NavItem icon={navIcons.summary} label="Summary Report" active={activeView === 'summary-report'} onClick={() => go('summary-report')} />
+            <NavItem icon={navIcons.dayBook} label="Daily Book" active={activeView === 'day-book'} onClick={() => go('day-book')} />
+            <NavItem icon={navIcons.backup} label={backingUp ? 'Taking backup…' : 'Backup'} active={false} onClick={takeBackup} />
           </div>
 
           <div className="px-3 py-1.5 border-t border-slate-700">

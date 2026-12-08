@@ -55,3 +55,31 @@ export function supplierFinder(purchases) {
   };
   return sale => only(byBarcode, designKey(sale.barcode)) || only(byCode, designKey(sale.designCode)) || only(byDesign, designKey(sale.design));
 }
+
+// Stock still in the shop and what it cost, the same way everywhere (Stock Value, Stock Ledger, Summary Report):
+// per supplier + design, pieces bought − pieces sold, at that supplier's average purchase cost per piece.
+// A sale goes to the supplier it came from (barcode, design code, or the design's only supplier);
+// a line sold more than bought counts as nothing in stock.
+// purchases: { party, design, designCode, barcode, pieces, cost }   sales: { design, designCode, barcode, pieces }
+export function stockAtCost(purchases, sales) {
+  const supplierOf = supplierFinder(purchases);
+  const lines = new Map();
+  const lineOf = (design, party) => {
+    const k = `${designKey(design)}|${designKey(party)}`;
+    if (!lines.has(k)) lines.set(k, { design: String(design).trim(), party, bought: 0, cost: 0, sold: 0 });
+    return lines.get(k);
+  };
+  purchases.forEach(p => { if (!designKey(p.design)) return; const l = lineOf(p.design, p.party); l.bought += p.pieces || 0; l.cost += p.cost || 0; });
+  const bought = new Set(purchases.map(p => designKey(p.design)));
+  sales.forEach(s => { if (bought.has(designKey(s.design))) lineOf(s.design, supplierOf(s)).sold += s.pieces || 0; });
+  let pieces = 0, value = 0;
+  const inStock = [];   // { design, party, qty, value } for each line with pieces left
+  lines.forEach(l => {
+    const q = l.bought - l.sold;
+    if (q <= 0) return;
+    const v = q * (l.bought > 0 ? l.cost / l.bought : 0);
+    pieces += q; value += v;
+    inStock.push({ design: l.design, party: l.party, qty: q, value: v });
+  });
+  return { pieces, value, lines: inStock };
+}
