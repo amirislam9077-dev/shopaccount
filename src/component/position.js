@@ -149,7 +149,7 @@ export default function StockVsPayable() {
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-3 items-start">
         {/* where the dues come from */}
-        <div className="xl:col-span-2 min-w-0 overflow-x-auto bg-white rounded-lg border border-gray-200 shadow-sm">
+        <div className="relative xl:col-span-2 min-w-0 overflow-x-auto bg-white rounded-lg border border-gray-200 shadow-sm">
           <div className="px-3 py-1.5 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-700 bg-gray-50 rounded-t-lg">Each Party</div>
           <table className="w-full">
             <tbody className="divide-y divide-gray-100">
@@ -175,7 +175,7 @@ export default function StockVsPayable() {
         </div>
 
         {/* where the stock value comes from */}
-        <div className="xl:col-span-3 min-w-0 overflow-x-auto bg-white rounded-lg border border-gray-200 shadow-sm">
+        <div className="relative xl:col-span-3 min-w-0 overflow-x-auto bg-white rounded-lg border border-gray-200 shadow-sm">
           <div className="px-3 py-1.5 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-700 bg-gray-50 rounded-t-lg flex justify-between">
             <span>Stock by Design</span>
             <span className="no-print normal-case font-semibold text-gray-500">Change a sale rate, then press Save</span>

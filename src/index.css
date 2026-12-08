@@ -159,3 +159,49 @@ main .report-filters.flush { margin: 0 !important; }
 .toast-bar { transform-origin: left; animation: toast-time linear forwards; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes toast-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ── Sale / Purchase entry: one field per line (label left, box next to it), next field below.
+      Nothing sits on the side: the Barcode scan comes above the form, the Total below it. ── */
+.xl-one > .grid { grid-template-columns: minmax(0, 1fr) !important; }
+.xl-one > .grid > *, .xl-one > .grid > .contents > * { grid-column: 1 / -1 !important; }
+.xl-rows { grid-template-columns: minmax(0, 1fr) !important; row-gap: 5px !important; }
+.xl-rows > * { grid-column: 1 / -1 !important; display: grid; grid-template-columns: 160px minmax(0, 380px); align-items: center; column-gap: 10px; }
+.xl-rows > * > label { grid-column: 1; margin: 0; }
+.xl-rows > * > :not(label) { grid-column: 2; }
+.xl-one .scan-box { max-width: 550px; }
+.xl-one > .grid > .contents > * > * { max-width: 550px; }
+/* Barcode scan box at the top of the form (on every screen size), Bill Summary stays at the bottom */
+.xl-one > .grid > .contents { display: contents !important; }
+.xl-one > .grid > .contents > .order-first { order: -1 !important; }
+.xl-one > .grid > .contents > .order-last  { order: 9999 !important; }
+@media (max-width: 639px) {
+  .xl-rows > * { display: block; }
+
+  /* ── Phones: easy data entry ── */
+  /* big boxes; 16px text also stops the phone from zooming in when a box is tapped */
+  .xl-one input:not([type="checkbox"]):not([type="radio"]),
+  .xl-one select { font-size: 16px !important; min-height: 44px; }
+  .xl-one label { font-size: 13px; }
+  .xl-one .section-body { padding: 10px; }
+
+  /* short fields side by side: m-2col rows put m-half fields two to a line, m-3col rows three to a line */
+  .xl-rows.m-2col { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 8px; }
+  .xl-rows.m-3col { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; column-gap: 8px; }
+  .xl-rows.m-2col > .m-half, .xl-rows.m-3col > * { grid-column: auto !important; }
+  .xl-rows > .m-hide { display: none !important; }
+
+  /* rarely used fields are folded away until "+ WhatsApp, Facebook…" is tapped */
+  .xl-rows > .m-extra { display: none !important; }
+  .xl-rows.m-show-extra > .m-extra { display: block !important; }
+
+  /* Sale / Purchase: short header, Save buttons and the total stay at the bottom of the screen */
+  .sale-form .form-subtitle, .purchase-form .form-subtitle { display: none; }
+  main:has(.sale-form), main:has(.purchase-form) { padding-bottom: 140px !important; }   /* room under the page for the Save bar */
+  .xl-rows.m-id-date { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) !important; }   /* the date and time needs the wider box */
+  .sale-form .form-actions, .purchase-form .form-actions {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #fff; border-top: 1px solid #e5e7eb; box-shadow: 0 -4px 14px rgba(0, 0, 0, .12);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  .sale-form .form-actions button, .purchase-form .form-actions button { padding-top: 12px; padding-bottom: 12px; font-size: 15px; }
+}

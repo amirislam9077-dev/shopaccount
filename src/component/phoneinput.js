@@ -43,15 +43,37 @@ export function lookupPartyInfo(name, parties, purchases) {
   return info;
 }
 
+// How a number is shown: 0322-205-9077 (it is still saved as +923222059077).
+// Accepts a saved number (+92...), a full number (0322..., 92322...) or what is being typed.
+export function formatPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('92') && d.length > 10) d = d.slice(2);
+  if (d && !d.startsWith('0')) d = '0' + d;
+  d = d.slice(0, 11);
+  if (d.length > 7) return `${d.slice(0, 4)}-${d.slice(4, 7)}-${d.slice(7)}`;
+  return d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d;
+}
+
+// The 10 digits after the leading 0 of what was typed (0322-2059077 -> 3222059077)
+function typedRest(text) {
+  const d = String(text || '').replace(/\D/g, '');
+  return (d.startsWith('0') ? d.slice(1) : d).slice(0, 10);
+}
+
 export default function PhoneInput({ value, onChange, className = '', ...inputProps }) {
+  // keep what is typed (e.g. a lone "0") while the saved value stays +92...
+  const [text, setText] = React.useState(() => formatPhone(value));
+  React.useEffect(() => {
+    if (phoneRest(value) !== typedRest(text)) setText(formatPhone(value));
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="flex">
-      <span className="inline-flex items-center px-2 border border-r-0 border-slate-500 rounded-l bg-slate-200 text-slate-700 font-semibold text-xs select-none">
-        {PK_PREFIX}
-      </span>
-      <input type="tel" inputMode="numeric" className={`${className} rounded-l-none`}
-        value={phoneRest(value)} placeholder="3001234567"
-        onChange={e => onChange(toPkPhone(e.target.value))} {...inputProps} />
-    </div>
+    <input type="tel" inputMode="numeric" className={className}
+      value={text} placeholder="0300-123-4567"
+      onChange={e => {
+        const shown = formatPhone(e.target.value);
+        setText(shown);
+        onChange(toPkPhone(typedRest(shown)));
+      }} {...inputProps} />
   );
 }

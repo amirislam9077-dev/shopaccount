@@ -13,7 +13,7 @@ import { paymentVoucherHtml, printReceipt } from './salebill';
 import { showError, showSuccess } from './toast';
 import BarcodeMini from './barcodemini';
 import Pager, { PAGE_SIZE, pageCls, PagedTable } from './pager';
-import { API_URL, apiFetch, logOutEverywhere, openWebsite } from '../api';
+import { API_URL, WEBSITE_URL, apiFetch, logOutEverywhere, openWebsite } from '../api';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -245,6 +245,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
   const addedDesigns = [...new Map(allDesigns.filter(d => addedKeys.has(designKey(d))).map(d => [designKey(d), d])).values()];
   const freeDesigns = allDesigns.filter(d => !addedKeys.has(designKey(d)));
   const [amountWords, setAmountWords] = useState('Zero Rupees Only');
+  const [showMoreParty, setShowMoreParty] = useState(false);   // phones: WhatsApp / Facebook / Instagram / Address are folded away
   useEffect(() => {
     if (nextId) setForm(f => ({ ...f, idNo: nextId }));
   }, [nextId]);
@@ -466,22 +467,28 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
 
   return (
     <>
-      <div className="purchase-form no-print bg-white rounded-lg shadow-sm border border-gray-200 p-3 mb-3">
+      <div className="purchase-form xl-one no-print bg-white rounded-lg shadow-sm border border-gray-200 p-3 mb-3">
         <FormHeader icon={formIcons.purchase} title="Purchase Data Entry" subtitle="Record a new stock purchase from a party"
-          onClear={clearForm} onSave={saveProduct} saveLabel="Save Product" />
+          onClear={clearForm} onSave={saveProduct} saveLabel="Save Product"
+          mobileTotal={
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-xs font-semibold text-gray-600 truncate">{form.pieces || 0} pcs × Rs {fmtNum(form.wholeSaleRate)}</span>
+              <span className="text-lg font-extrabold text-gray-900 whitespace-nowrap">Rs {formatGrouped(form.totalRs) || '0'}</span>
+            </div>
+          } />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
           <div className="lg:col-span-2 space-y-2">
             <SectionCard title="Purchase Details" accent="blue" icon={sectionIcons.sale}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.35fr_1fr_1fr] gap-2">
+              <div className="xl-rows m-2col m-id-date grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.35fr_1fr_1fr] gap-2">
               {/* ID Number */}
-              <div>
+              <div className="m-half">
                 <label className={labelCls}>Purchase ID Number</label>
                 <input className={inputCls} value={form.idNo} onChange={e => set('idNo', e.target.value)} placeholder="Purchase ID Number" />
               </div>
 
               {/* Date */}
-              <div>
+              <div className="m-half">
                 <label className={labelCls}>Date &amp; Time</label>
                 <div className="relative">
                   <input
@@ -511,19 +518,19 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* Challan No */}
-              <div>
+              <div className="m-half">
                 <label className={labelCls}>Challan No</label>
-                <input className={inputCls} value={form.challanNo} onChange={e => set('challanNo', e.target.value)} placeholder="Enter Challan No" />
+                <input className={inputCls} value={form.challanNo} onChange={e => set('challanNo', e.target.value)} placeholder="Challan No" />
               </div>
 
               {/* Pieces */}
-              <div className="relative">
+              <div className="relative m-half">
                 <label className={labelCls}>Pieces</label>
-                <input type="number" className={inputCls} value={form.pieces}
+                <input type="number" inputMode="numeric" className={inputCls} value={form.pieces}
                   onChange={e => set('pieces', e.target.value)}
                   onFocus={() => setShowHistory(h => ({ ...h, pieces: true }))}
                   onBlur={() => setTimeout(() => setShowHistory(h => ({ ...h, pieces: false })), 150)}
-                  placeholder="Enter Pieces" />
+                  placeholder="Pieces" />
                 {showHistory.pieces && history.pieces.length > 0 && (
                   <div className="absolute z-30 left-0 right-0 top-full bg-white border border-gray-200 rounded shadow-lg">
                     {history.pieces.map((v, i) => (
@@ -537,7 +544,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
                 )}
               </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
+              <div className="xl-rows m-2col grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
               {/* Party Name */}
               <div className="lg:col-span-2">
                 <label className={labelCls}>Party Name</label>
@@ -642,13 +649,13 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* Wholesale Rate */}
-              <div className="relative">
+              <div className="relative m-half">
                 <label className={labelCls}>Wholesale Rate</label>
-                <input type="number" className={inputCls} value={form.wholeSaleRate}
+                <input type="number" inputMode="decimal" className={inputCls} value={form.wholeSaleRate}
                   onChange={e => set('wholeSaleRate', e.target.value)}
                   onFocus={() => setShowHistory(h => ({ ...h, wholeSaleRate: true }))}
                   onBlur={() => setTimeout(() => setShowHistory(h => ({ ...h, wholeSaleRate: false })), 150)}
-                  placeholder="Enter Wholesale Rate" step="0.01" />
+                  placeholder="W/S Rate" step="0.01" />
                 {showHistory.wholeSaleRate && history.wholeSaleRate.length > 0 && (
                   <div className="absolute z-30 left-0 right-0 top-full bg-white border border-gray-200 rounded shadow-lg">
                     {history.wholeSaleRate.map((v, i) => (
@@ -663,13 +670,13 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* Sale Rate */}
-              <div className="relative">
+              <div className="relative m-half">
                 <label className={labelCls}>Sale Rate</label>
-                <input type="number" className={inputCls} value={form.saleRate}
+                <input type="number" inputMode="decimal" className={inputCls} value={form.saleRate}
                   onChange={e => set('saleRate', e.target.value)}
                   onFocus={() => setShowHistory(h => ({ ...h, saleRate: true }))}
                   onBlur={() => setTimeout(() => setShowHistory(h => ({ ...h, saleRate: false })), 150)}
-                  placeholder="Enter Sale Rate" step="0.01" />
+                  placeholder="Sale Rate" step="0.01" />
                 {showHistory.saleRate && history.saleRate.length > 0 && (
                   <div className="absolute z-30 left-0 right-0 top-full bg-white border border-gray-200 rounded shadow-lg">
                     {history.saleRate.map((v, i) => (
@@ -683,8 +690,8 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
                 )}
               </div>
 
-              {/* Design Code (auto-filled) */}
-              <div className="sm:col-span-2">
+              {/* Design Code (auto-filled; hidden on phones) */}
+              <div className="sm:col-span-2 m-hide">
                 <label className={labelCls}>Design Code <span className="font-normal text-gray-400">(auto)</span></label>
                 <input
                   readOnly
@@ -697,7 +704,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
             </SectionCard>
 
             <SectionCard title="Party Information" accent="emerald" highlight icon={sectionIcons.customer}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className={`xl-rows ${showMoreParty ? 'm-show-extra ' : ''}grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2`}>
               {/* Phone No */}
               <div>
                 <label className={labelCls}><span className="flex items-center gap-1">
@@ -709,7 +716,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* WhatsApp */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}><span className="flex items-center gap-1">
                   <svg className="w-3 h-3 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.558 4.121 1.534 5.857L0 24l6.335-1.511A11.951 11.951 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.75a9.741 9.741 0 01-4.964-1.356l-.356-.212-3.693.88.941-3.601-.232-.37A9.712 9.712 0 012.25 12C2.25 6.615 6.615 2.25 12 2.25S21.75 6.615 21.75 12 17.385 21.75 12 21.75z"/></svg>
                   WhatsApp
@@ -719,7 +726,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* Facebook */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}><span className="flex items-center gap-1">
                   <svg className="w-3 h-3 text-blue-600" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
                   Facebook ID
@@ -729,7 +736,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* Instagram */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}><span className="flex items-center gap-1">
                   <svg className="w-3 h-3 text-pink-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
                   Instagram
@@ -739,7 +746,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
 
               {/* Address */}
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 m-extra">
                 <label className={labelCls}><span className="flex items-center gap-1">
                   <svg className="w-3 h-3 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                   Address
@@ -748,6 +755,10 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
                   onChange={e => setPartyInfo(p => ({ ...p, address: e.target.value }))} />
               </div>
               </div>
+              <button type="button" onClick={() => setShowMoreParty(v => !v)}
+                className="sm:hidden mt-2 w-full py-2 text-sm font-semibold text-blue-800 bg-white border border-blue-300 rounded-md">
+                {showMoreParty ? '− Hide WhatsApp, Facebook, Instagram, Address' : '+ WhatsApp, Facebook, Instagram, Address'}
+              </button>
             </SectionCard>
           </div>
 
@@ -778,7 +789,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
               </div>
               {/* Barcode */}
               <div>
-                {!form.barcode && <p className="text-xs text-gray-400 italic">Barcode appears after party and rates are entered</p>}
+                {!form.barcode && <p className="hidden sm:block text-xs text-gray-400 italic">Barcode appears after party and rates are entered</p>}
                 {form.barcode && <BarcodeCanvas value={form.barcode} designCode={form.designCode} saleRate={form.saleRate} />}
               </div>
             </SectionCard>
@@ -798,7 +809,8 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
                     <span className="font-bold text-white text-sm tracking-wide whitespace-nowrap">Purchase Total</span>
                     <span className="ml-auto text-xl font-extrabold text-white">Rs</span>
                     <input type="text" inputMode="decimal"
-                      className="total-input w-32 min-w-0 bg-transparent text-right text-2xl font-extrabold text-white placeholder:text-slate-400 focus:outline-none focus:bg-slate-700 rounded px-1"
+                      className="total-input min-w-0 max-w-[11rem] bg-transparent text-right text-2xl font-extrabold text-white placeholder:text-slate-400 focus:outline-none focus:bg-slate-700 rounded px-1"
+                      style={{ width: `calc(${String(formatGrouped(form.totalRs) || '0').length + 0.4}ch + 10px)` }}
                       value={formatGrouped(form.totalRs)}
                       onChange={e => { const raw = e.target.value.replace(/[^\d.]/g, ''); set('totalRs', raw); setAmountWords(numberToWords(parseFloat(raw) || 0)); }}
                       placeholder="0" />
@@ -1090,7 +1102,47 @@ function ProductTable({ products, onDelete, onReload, parties = [], designs = []
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
+      {/* phones: one card per purchase, so total and edit/delete are visible without sliding the table */}
+      <div className="sm:hidden no-print space-y-2">
+        {paged.length === 0 && <p className="text-center text-xs text-gray-500 py-4 bg-white rounded-lg border border-gray-200">No purchases found</p>}
+        {paged.map(p => (
+          <div key={p.id} className="bg-white rounded-lg border border-gray-200 shadow-sm p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-sm text-gray-900">{p.idNo}</div>
+                <div className="text-[11px] text-gray-500">{withTime(isoToDisplay((p.date||'').slice(0,10)), p.time)}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="font-extrabold text-base text-green-700">Rs {fmtNum(p.totalRs)}</div>
+                {p.challanNo && <div className="text-[11px] text-gray-500">Challan {p.challanNo}</div>}
+              </div>
+            </div>
+            <div className="mt-1.5 text-xs font-semibold text-gray-900">{p.partyName}</div>
+            <div className="mt-0.5 text-xs text-gray-800">
+              <span className="font-semibold text-blue-700">{p.designName}</span>
+              {p.designCode && <span className="text-[10px] text-gray-500"> · {p.designCode}</span>}
+            </div>
+            <div className="mt-0.5 text-xs text-gray-600">{p.pieces} pcs × W/S Rs {fmtNum(p.wholeSaleRate)} · Sale Rs {fmtNum(p.saleRate)}</div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="min-w-0 overflow-hidden"><BarcodeMini value={p.barcode} /></div>
+              <div className="flex gap-2 shrink-0">
+                <button onClick={() => openEdit(p)}
+                  className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-md">Edit</button>
+                <button onClick={() => onDelete(p.id)}
+                  className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-md">Delete</button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {paged.length > 0 && (
+          <div className="flex justify-between items-center px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs font-bold text-gray-800">
+            <span>{paged.length} purchases · {paged.reduce((a, p) => a + (parseFloat(p.pieces) || 0), 0)} pcs</span>
+            <span className="text-green-700">Rs {fmtNum(paged.reduce((a, p) => a + (parseFloat(p.totalRs) || 0), 0))}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="hidden sm:block print:block bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
         <table className="min-w-full text-xs">
           <thead className="bg-blue-50">
             <tr>
@@ -1330,8 +1382,8 @@ function ProductTable({ products, onDelete, onReload, parties = [], designs = []
 const API_PAY = API_URL;
 
 // Sidebar links under Log Out (the shop's website and its admin); they open in a new tab
-const ADMIN_PAGE_URL   = 'https://kstu-delta.vercel.app/admin/orders';
-const WEBSITE_PAGE_URL = 'https://kstu-delta.vercel.app/?from=accounts'; // shows "Back to Accounts" on the site
+const ADMIN_PAGE_URL   = `${WEBSITE_URL}/admin/orders`;
+const WEBSITE_PAGE_URL = `${WEBSITE_URL}/?from=accounts`; // shows "Back to Accounts" on the site
 
 function generatePaymentId(n) {
   return `PAY-${String(n).padStart(6, '0')}`;
@@ -1680,7 +1732,7 @@ function PaymentEntry({ parties, mode = 'party' }) {
       </div>
 
       {/* ── form ── */}
-      <div className="no-print bg-white rounded-lg border border-gray-200 shadow-sm mx-4 mt-2 mb-2 px-3 py-2">
+      <div className="payment-form xl-one no-print bg-white rounded-lg border border-gray-200 shadow-sm mx-4 mt-2 mb-2 px-3 py-2">
         <FormHeader icon={formIcons.payment}
           title={editId ? `Edit ${isExpense ? 'Expense' : 'Payment'}` : isExpense ? 'Expenses Data Entry' : 'Party Payment Data Entry'}
           subtitle={isExpense ? 'Record a shop expense' : 'Select a party to see their account, then record the payment'}
@@ -1692,7 +1744,7 @@ function PaymentEntry({ parties, mode = 'party' }) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
           <div className="lg:col-span-2 space-y-2">
             <SectionCard title={isExpense ? 'Expense Details' : 'Payment Details'} accent="blue" icon={sectionIcons.sale}>
-              <div className={`grid grid-cols-1 sm:grid-cols-2 ${isExpense ? 'lg:grid-cols-[1fr_1.6fr_1.7fr_1.7fr]' : 'lg:grid-cols-[1.1fr_1.3fr_2.6fr]'} gap-2`}>
+              <div className={`xl-rows grid grid-cols-1 sm:grid-cols-2 ${isExpense ? 'lg:grid-cols-[1fr_1.6fr_1.7fr_1.7fr]' : 'lg:grid-cols-[1.1fr_1.3fr_2.6fr]'} gap-2`}>
                 <div>
                   <label className={lCls}>Payment ID</label>
                   <input className={iCls + ' bg-gray-100 text-gray-500'} value={form.paymentId} readOnly />
@@ -1759,7 +1811,7 @@ function PaymentEntry({ parties, mode = 'party' }) {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
+              <div className="xl-rows grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
                 <div>
                   <label className={lCls}>Pay By</label>
                   <div className="flex rounded-lg border border-slate-500 overflow-hidden">
@@ -1839,12 +1891,16 @@ function PaymentEntry({ parties, mode = 'party' }) {
 
           <div className="space-y-2">
             <SectionCard title={isExpense ? 'Expense Amount' : 'Payment Amount'} accent="amber" icon={sectionIcons.bill}>
-              <label className={lCls}>Amount (Rs)</label>
-              <input type="number" className={iCls + ' text-2xl font-extrabold text-slate-900 py-2'} value={form.amount}
-                onChange={e => set('amount', e.target.value)} placeholder="0.00" min="0" />
-              <p className="text-xs text-gray-500 italic mt-1 px-1.5 py-0.5 bg-gray-50 rounded border-l-2 border-slate-400">
-                {amountWords || 'Zero Rupees Only'}
-              </p>
+              <div className="xl-rows grid gap-2">
+                <div>
+                  <label className={lCls}>Amount (Rs)</label>
+                  <input type="number" className={iCls + ' text-2xl font-extrabold text-slate-900 py-2'} value={form.amount}
+                    onChange={e => set('amount', e.target.value)} placeholder="0.00" min="0" />
+                  <p className="text-xs text-gray-500 italic mt-1 px-1.5 py-0.5 bg-gray-50 rounded border-l-2 border-slate-400">
+                    {amountWords || 'Zero Rupees Only'}
+                  </p>
+                </div>
+              </div>
               {partySummary && (
                 <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 text-sm overflow-hidden">
                   <div className="px-2.5 pt-1.5 pb-1 space-y-0.5">
@@ -4910,19 +4966,38 @@ export default function MainMenu() {
     ),
   };
 
+  // One sidebar button opens Sale / Purchase entry (and one opens Party Payment / Expenses);
+  // these tabs switch between the two forms
+  const tabBar = (tabs, extraCls = '') => (
+    <div role="tablist" aria-label="Entry type" className={`mb-3 inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm ${extraCls}`}>
+      {tabs.map(([view, label]) => {
+        const on = activeView === view;
+        return (
+          <button key={view} type="button" role="tab" aria-selected={on} onClick={() => go(view)}
+            className={`rounded-md px-5 py-1.5 text-sm font-semibold transition-colors ${on ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}`}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const entryTabs = tabBar([['sales-data-entry', 'Sale'], ['purchase-data-entry', 'Purchase']]);
+  const paymentTabs = <div className="px-2 sm:px-4 pt-2 -mb-2">{tabBar([['party-payment', 'Party Payment'], ['expenses', 'Expenses']])}</div>;
+
   function renderContent() {
     switch (activeView) {
       case 'purchase-data-entry':
         return (
           <div className="theme-purchase">
+            {entryTabs}
             <PurchaseDataEntry nextId={nextId} onSaved={loadProducts} parties={parties} designs={designs} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} onRenameParty={(o, n) => setParties(p => p.map(x => x.name === o ? { ...x, name: n } : x))} onRenameDesign={(o, n) => setDesigns(d => d.map(x => x === o ? n : x))} products={products} />
             <ProductTable products={products} onDelete={deleteProduct} onReload={loadProducts} parties={parties} designs={designs} onAddParty={party => setParties(p => [...p, party])} onAddDesign={name => setDesigns(d => [...d, name])} />
           </div>
         );
-      case 'sales-data-entry': return <SaleEntry parties={parties} designs={designs} purchases={products} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} />;
+      case 'sales-data-entry': return <>{entryTabs}<SaleEntry parties={parties} designs={designs} purchases={products} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} /></>;
       case 'payment-data-entry': return <PaymentEntry parties={parties} mode="party" />;
-      case 'party-payment': return <PaymentEntry parties={parties} mode="party" />;
-      case 'expenses': return <PaymentEntry parties={parties} mode="expense" />;
+      case 'party-payment': return <>{paymentTabs}<PaymentEntry key="party" parties={parties} mode="party" /></>;
+      case 'expenses': return <>{paymentTabs}<PaymentEntry key="expense" parties={parties} mode="expense" /></>;
       case 'purchase-report': return <PurchaseReport />;
       case 'sales-report': return <SaleReport />;
       case 'payment-report': return <PaymentReport />;
@@ -4987,10 +5062,8 @@ export default function MainMenu() {
         <nav className={`no-print fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-slate-900 shadow-lg flex flex-col overflow-y-auto transition-transform duration-200 lg:static lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="px-3 py-2 space-y-0.5 flex-1">
             <NavItem icon={navIcons.dataEntry} label="Data Entry" open={openGroup === 'data'} onToggle={() => setOpenGroup(g => g === 'data' ? null : 'data')} active={['purchase-data-entry','sales-data-entry','party-payment','expenses'].includes(activeView)}>
-              <SubNavItem label="Purchase Data Entry" active={activeView === 'purchase-data-entry'} onClick={() => go('purchase-data-entry')} />
-              <SubNavItem label="Sales Data Entry" active={activeView === 'sales-data-entry'} onClick={() => go('sales-data-entry')} />
-              <SubNavItem label="Party Payment" active={activeView === 'party-payment'} onClick={() => go('party-payment')} />
-              <SubNavItem label="Expenses" active={activeView === 'expenses'} onClick={() => go('expenses')} />
+              <SubNavItem label="Sale / Purchase Entry" active={activeView === 'sales-data-entry' || activeView === 'purchase-data-entry'} onClick={() => go('sales-data-entry')} />
+              <SubNavItem label="Payment / Expenses" active={activeView === 'party-payment' || activeView === 'expenses'} onClick={() => go('party-payment')} />
             </NavItem>
 
             <NavItem icon={navIcons.reports} label="All Reports" open={openGroup === 'reports'} onToggle={() => setOpenGroup(g => g === 'reports' ? null : 'reports')} active={['purchase-report','sales-report','payment-report'].includes(activeView)}>

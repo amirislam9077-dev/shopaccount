@@ -424,6 +424,94 @@ app.delete('/api/payments/:id', async (req, res) => {
   }
 });
 
+// ── parties: one record per party (purchase / expense / other) ────────────────
+// The opening balance ("balance forward") is only kept here; it is not added to any report.
+const PARTY_TYPES = ['Purchase', 'Expense', 'Other'];
+const BALANCE_SIDES = ['To Pay', 'To Receive'];
+
+async function createPartyTable() {
+  try {
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS party (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(255) NOT NULL UNIQUE,
+        party_type VARCHAR(20) NOT NULL DEFAULT 'Purchase',
+        opening_balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+        balance_side VARCHAR(20) NOT NULL DEFAULT 'To Pay',
+        opening_date DATE NULL,
+        phone_no VARCHAR(20),
+        whatsapp VARCHAR(20),
+        address TEXT,
+        remarks TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+    console.log('Party table ready');
+  } catch (err) {
+    console.error('Error creating party table:', err);
+  }
+}
+createPartyTable();
+
+const partyValues = (b) => {
+  const name = String(b.name || '').trim().replace(/\s+/g, ' ');
+  return {
+    name,
+    party_type: PARTY_TYPES.includes(b.party_type) ? b.party_type : 'Purchase',
+    opening_balance: Number(b.opening_balance) || 0,
+    balance_side: BALANCE_SIDES.includes(b.balance_side) ? b.balance_side : 'To Pay',
+    opening_date: /^\d{4}-\d{2}-\d{2}$/.test(b.opening_date || '') ? b.opening_date : null,
+    phone_no: b.phone_no || null,
+    whatsapp: b.whatsapp || null,
+    address: b.address || null,
+    remarks: b.remarks || null,
+  };
+};
+const duplicateName = (err) => err && err.code === 'ER_DUP_ENTRY';
+
+app.get('/api/parties', async (_req, res) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM party ORDER BY name');
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/parties', async (req, res) => {
+  const v = partyValues(req.body);
+  if (!v.name) return res.status(400).json({ error: 'Party name is required' });
+  try {
+    const [result] = await db.query('INSERT INTO party SET ?', [v]);
+    res.json({ id: result.insertId, message: 'Party saved' });
+  } catch (err) {
+    if (duplicateName(err)) return res.status(409).json({ error: `Party "${v.name}" already exists` });
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/parties/:id', async (req, res) => {
+  const v = partyValues(req.body);
+  if (!v.name) return res.status(400).json({ error: 'Party name is required' });
+  try {
+    await db.query('UPDATE party SET ? WHERE id = ?', [v, req.params.id]);
+    res.json({ message: 'Party updated' });
+  } catch (err) {
+    if (duplicateName(err)) return res.status(409).json({ error: `Party "${v.name}" already exists` });
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/parties/:id', async (req, res) => {
+  try {
+    await db.query('DELETE FROM party WHERE id = ?', [req.params.id]);
+    res.json({ message: 'Party deleted' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── start server ──────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {

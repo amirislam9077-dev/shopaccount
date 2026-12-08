@@ -8,7 +8,8 @@ const LOGIN_KEY = 'shopaccountLogin';
 // Khurram Studio website/admin: same login. Switching between the two apps
 // always asks for it again: the app you leave forgets it, and the app you open
 // from the other one asks for it.
-export const WEBSITE_URL = 'https://kstu-delta.vercel.app';
+// Locally, set REACT_APP_WEBSITE_URL (e.g. http://localhost:3000) in .env.development.local.
+export const WEBSITE_URL = (process.env.REACT_APP_WEBSITE_URL || 'https://kstu-delta.vercel.app').replace(/\/+$/, '');
 const WEBSITE_ORIGIN = new URL(WEBSITE_URL).origin;
 
 const clean = (value) => (value && value.email && value.password ? { email: value.email, password: value.password } : null);

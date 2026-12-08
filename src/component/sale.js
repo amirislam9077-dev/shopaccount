@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useState, useEffect, useRef } from 'react';
-import { fmtNum, findDuplicateDesign, titleCase, nowTime, useClock, withTime } from './format';
+import { fmtNum, findDuplicateDesign, titleCase, nowTime, useClock, withTime, designKey } from './format';
 import JsBarcode from 'jsbarcode';
-import PhoneInput, { PK_PREFIX, withContact, lookupPartyInfo } from './phoneinput';
+import PhoneInput, { formatPhone, withContact, lookupPartyInfo } from './phoneinput';
 import SectionCard, { sectionIcons, FormHeader, formIcons } from './sectioncard';
 import BarcodeMini from './barcodemini';
 import { printReceipt, saleBillHtml } from './salebill';
@@ -159,6 +159,21 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
   const designNamesFromPurchases = [...new Map(
     (purchases || []).filter(p => p.designName).map(p => [p.designName, p])
   ).values()].sort((a, b) => (a.designName||'').localeCompare(b.designName||''));
+
+  // Pieces in stock per design: all purchased pieces − all sold pieces (same as Stock Summary)
+  const stockByDesign = new Map();
+  const addStock = (name, pcs) => {
+    if (!name) return;
+    const k = designKey(name);
+    stockByDesign.set(k, (stockByDesign.get(k) || 0) + (parseFloat(pcs) || 0));
+  };
+  (purchases || []).forEach(p => addStock(p.designName, p.pieces));
+  (sales || []).forEach(s => addStock(s.designName, -(parseFloat(s.pieces) || 0)));
+  const stockOf = name => stockByDesign.get(designKey(name)) || 0;
+  // while editing, this sale's own pieces are already counted as sold
+  const editedPcs = editSale && designKey(editSale.designName) === designKey(form.designName) ? (parseFloat(editSale.pieces) || 0) : 0;
+  const stockNow = form.designName ? stockOf(form.designName) + editedPcs : 0;
+  const stockAfter = stockNow - (parseFloat(form.salePieces) || 0);
 
   // Customers come from saved sales; each sale stores the customer's contact details
   const customerRecords = (sales || []).map(s => ({
@@ -344,6 +359,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
 
   const [scanCode, setScanCode] = useState('');
   const [scanMsg, setScanMsg]   = useState(null);   // { ok, text }
+  const [showMoreCustomer, setShowMoreCustomer] = useState(false);   // phones: WhatsApp / Facebook / Instagram / Address are folded away
 
   // Purchase barcodes are 12 digits; a scanner reading the printed EAN-13 adds a 13th check digit
   function fillFromBarcode(raw) {
@@ -425,7 +441,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
       saleId,
       date: withTime(isoToDisplay(form.date), time),
       customer: form.partyName,
-      phone: partyInfo.contact ? `${PK_PREFIX}${partyInfo.contact}` : '',
+      phone: formatPhone(partyInfo.contact),
       address: partyInfo.address,
       designName: titleCase(form.designName),
       designCode: form.designCode,
@@ -564,25 +580,31 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
 
   return (
     <>
-      <div className="sale-form no-print bg-white rounded-lg shadow-sm border border-gray-200 p-2.5 mb-3">
+      <div className="sale-form xl-one no-print bg-white rounded-lg shadow-sm border border-gray-200 p-2.5 mb-3">
         <FormHeader icon={formIcons.sale} title={editId ? `Edit Sale — ${form.saleId}` : 'Sale Data Entry'}
           subtitle={editId ? 'Change the details and press Update Sale, or Cancel Edit to go back' : "Enter sale details, then the customer's phone — saved customers fill in automatically"}
           onClear={clearForm} clearLabel={editId ? 'Cancel Edit' : 'Clear Form'}
           onSave={() => saveSale()} saveLabel={editId ? 'Update Sale' : 'Save Sale'}
-          onSavePrint={startSavePrint} savePrintLabel={editId ? 'Update & Print' : 'Save & Print'} />
+          onSavePrint={startSavePrint} savePrintLabel={editId ? 'Update & Print' : 'Save & Print'}
+          mobileTotal={
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-xs font-semibold text-gray-600 truncate">{form.salePieces || 0} pcs × Rs {fmtNum(form.saleRate || 0)}{parseFloat(form.discount) ? ` − ${form.discount}%` : ''}</span>
+              <span className="text-lg font-extrabold text-gray-900 whitespace-nowrap">Rs {form.saleTotal ? parseFloat(form.saleTotal).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0'}</span>
+            </div>
+          } />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
           <div className="lg:col-span-2 space-y-2">
             <SectionCard title="Sale Details" accent="blue" icon={sectionIcons.sale}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.6fr_1.6fr_1.6fr] gap-2">
+              <div className="xl-rows m-2col m-id-date grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.6fr_1.6fr_1.6fr] gap-2">
               {/* Sale ID */}
-              <div>
+              <div className="m-half">
                 <label className={labelCls}>Sale Number ID</label>
                 <input className={inputCls} value={form.saleId} onChange={e => set('saleId', e.target.value)} placeholder="Sale-000001" />
               </div>
 
               {/* Date */}
-              <div>
+              <div className="m-half">
                 <label className={labelCls}>Date &amp; Time</label>
                 <div className="relative">
                   <input readOnly className={inputCls + ' cursor-pointer pr-8'}
@@ -617,7 +639,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
                       <option value="">Select Design Name</option>
                       {designNamesFromPurchases.map(p => (
                         <option key={p.designName} value={p.designName}>
-                          {p.designName}{p.designCode ? ` — ${shortDesignCode(p.designCode, p.designName)}` : ''}
+                          {p.designName}{p.designCode ? ` — ${shortDesignCode(p.designCode, p.designName)}` : ''} · Stock {stockOf(p.designName)}
                         </option>
                       ))}
                     </select>
@@ -641,10 +663,22 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
                     </button>
                   )}
                 </div>
+                {form.designName && (
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                    <span className={`px-2 py-0.5 rounded-full ${stockNow > 0 ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-700'}`}>
+                      Stock balance: {fmtNum(stockNow)} pcs
+                    </span>
+                    {(parseFloat(form.salePieces) || 0) > 0 && (
+                      <span className={`px-2 py-0.5 rounded-full ${stockAfter >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700'}`}>
+                        {stockAfter >= 0 ? `After this sale: ${fmtNum(stockAfter)} pcs` : `Only ${fmtNum(stockNow)} pcs in stock`}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Design Name */}
-              <div className="relative">
+              {/* Design Name (same field as the picker above; hidden on phones) */}
+              <div className="relative m-hide">
                 <label className={labelCls}>Design Name</label>
                 <div className="flex items-center gap-1">
                   <div className="relative flex-1">
@@ -693,15 +727,15 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
 
               <div className="mt-2 pt-1.5 border-t border-dashed border-gray-200">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-1">Quantity &amp; price</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <div className="xl-rows m-3col grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                 {/* Sale Pieces */}
                 <div className="relative">
                   <label className={labelCls}>Sale Pieces</label>
-                  <input type="number" className={inputCls} value={form.salePieces}
+                  <input type="number" inputMode="numeric" className={inputCls} value={form.salePieces}
                     onChange={e => set('salePieces', e.target.value)}
                     onFocus={() => setShowHistory(h => ({ ...h, salePieces: true }))}
                     onBlur={() => setTimeout(() => setShowHistory(h => ({ ...h, salePieces: false })), 150)}
-                    placeholder="Enter Pieces" />
+                    placeholder="Pieces" />
                   {showHistory.salePieces && history.salePieces.length > 0 && (
                     <div className="absolute z-30 left-0 right-0 top-full bg-white border border-gray-200 rounded shadow-lg">
                       {history.salePieces.map((v, i) => (
@@ -717,11 +751,11 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
                 {/* Sale Rate */}
                 <div className="relative">
                   <label className={labelCls}>Sale Rate</label>
-                  <input type="number" className={inputCls} value={form.saleRate}
+                  <input type="number" inputMode="decimal" className={inputCls} value={form.saleRate}
                     onChange={e => set('saleRate', e.target.value)}
                     onFocus={() => setShowHistory(h => ({ ...h, saleRate: true }))}
                     onBlur={() => setTimeout(() => setShowHistory(h => ({ ...h, saleRate: false })), 150)}
-                    placeholder="Enter Sale Rate" step="0.01" />
+                    placeholder="Rate" step="0.01" />
                   {showHistory.saleRate && history.saleRate.length > 0 && (
                     <div className="absolute z-30 left-0 right-0 top-full bg-white border border-gray-200 rounded shadow-lg">
                       {history.saleRate.map((v, i) => (
@@ -737,7 +771,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
                 {/* Discount */}
                 <div className="relative">
                   <label className={labelCls}>Discount %</label>
-                  <input type="number" className={inputCls} value={form.discount}
+                  <input type="number" inputMode="decimal" className={inputCls} value={form.discount}
                     onChange={e => set('discount', e.target.value)}
                     onFocus={e => { e.target.select(); setShowHistory(h => ({ ...h, discount: true })); }}
                     onBlur={() => setTimeout(() => setShowHistory(h => ({ ...h, discount: false })), 150)}
@@ -758,7 +792,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
             </SectionCard>
 
             <SectionCard title="Customer Information" accent="emerald" highlight icon={sectionIcons.customer}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className={`xl-rows ${showMoreCustomer ? 'm-show-extra ' : ''}grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2`}>
               {/* Customer Phone No */}
               <div>
                 <label className={labelCls}>
@@ -784,7 +818,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
                         <div key={c.name} onMouseDown={() => pickCustomer(c)}
                           className="px-2 py-1.5 cursor-pointer hover:bg-blue-50 border-b border-gray-100 last:border-b-0">
                           <div className="text-xs font-semibold text-gray-800">{c.name}</div>
-                          <div className="text-[11px] text-gray-500 font-mono">{c.contact || c.whatsapp}</div>
+                          <div className="text-[11px] text-gray-500 font-mono">{formatPhone(c.contact || c.whatsapp)}</div>
                         </div>
                       ))}
                     </div>
@@ -808,7 +842,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
               </div>
 
               {/* Party WhatsApp */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}>
                   <span className="flex items-center gap-1">
                     <svg className="w-3 h-3 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.558 4.121 1.534 5.857L0 24l6.335-1.511A11.951 11.951 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.75a9.741 9.741 0 01-4.964-1.356l-.356-.212-3.693.88.941-3.601-.232-.37A9.712 9.712 0 012.25 12C2.25 6.615 6.615 2.25 12 2.25S21.75 6.615 21.75 12 17.385 21.75 12 21.75z"/></svg>
@@ -823,7 +857,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
               </div>
 
               {/* Party Facebook */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}>
                   <span className="flex items-center gap-1">
                     <svg className="w-3 h-3 text-blue-600" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
@@ -839,7 +873,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
               </div>
 
               {/* Party Instagram */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}>
                   <span className="flex items-center gap-1">
                     <svg className="w-3 h-3 text-pink-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
@@ -855,7 +889,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
               </div>
 
               {/* Party Address */}
-              <div>
+              <div className="m-extra">
                 <label className={labelCls}>
                   <span className="flex items-center gap-1">
                     <svg className="w-3 h-3 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -870,6 +904,10 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
                   }} />
               </div>
               </div>
+              <button type="button" onClick={() => setShowMoreCustomer(v => !v)}
+                className="sm:hidden mt-2 w-full py-2 text-sm font-semibold text-teal-800 bg-white border border-teal-300 rounded-md">
+                {showMoreCustomer ? '− Hide WhatsApp, Facebook, Instagram, Address' : '+ WhatsApp, Facebook, Instagram, Address'}
+              </button>
             </SectionCard>
           </div>
 
@@ -900,7 +938,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
               </div>
               {/* Bar Code */}
               <div>
-                {!form.barcode && <p className="text-xs text-gray-400 italic">Barcode appears after a design is chosen or scanned</p>}
+                {!form.barcode && <p className="hidden sm:block text-xs text-gray-400 italic">Barcode appears after a design is chosen or scanned</p>}
                 {form.barcode && <BarcodeCanvas value={form.barcode} designCode={form.designCode} saleRate={form.saleRate} />}
               </div>
             </SectionCard>
@@ -1255,7 +1293,46 @@ function SaleTable({ sales, onDelete, onUpdate, onEdit, parties = [], designs = 
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
+      {/* phones: one card per sale, so total and edit/delete are visible without sliding the table */}
+      <div className="sm:hidden no-print space-y-2">
+        {paged.length === 0 && <p className="text-center text-xs text-gray-500 py-4 bg-white rounded-lg border border-gray-200">No sales found</p>}
+        {paged.map(sale => (
+          <div key={sale.dbId} className="bg-white rounded-lg border border-gray-200 shadow-sm p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-sm text-gray-900">{sale.id}</div>
+                <div className="text-[11px] text-gray-500">{withTime(isoToDisplay((sale.date||'').slice(0,10)), sale.time)}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="font-extrabold text-base text-green-700">Rs {fmtNum(sale.total)}</div>
+                <div className="text-[11px] text-red-600">− Rs {fmtNum(parseFloat(sale.discountRs||0))} ({sale.discount}%)</div>
+              </div>
+            </div>
+            <div className="mt-1.5 text-xs text-gray-800">
+              <span className="font-semibold text-blue-700">{sale.designName}</span>
+              {sale.designCode && <span className="text-[10px] text-gray-500"> · {sale.designCode}</span>}
+            </div>
+            <div className="mt-0.5 text-xs text-gray-600">{sale.pieces} pcs × Rs {fmtNum(sale.saleRate)} · {sale.party}</div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="min-w-0 overflow-hidden"><BarcodeMini value={sale.barcode} /></div>
+              <div className="flex gap-2 shrink-0">
+                <button onClick={() => (onEdit ? onEdit(sale) : openEdit(sale))}
+                  className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-md">Edit</button>
+                <button onClick={() => onDelete(sale.dbId)}
+                  className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-md">Delete</button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {paged.length > 0 && (
+          <div className="flex justify-between items-center px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs font-bold text-gray-800">
+            <span>{paged.length} sales · {paged.reduce((a, s) => a + (parseFloat(s.pieces) || 0), 0)} pcs</span>
+            <span className="text-green-700">Rs {fmtNum(paged.reduce((a, s) => a + (parseFloat(s.total) || 0), 0))}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="hidden sm:block print:block bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-blue-50">
             <tr>

@@ -24,15 +24,17 @@ export const sectionIcons = {
 };
 
 // Title row shared by every data-entry form, so Clear / Save sit in the same place with the same look everywhere
-export function FormHeader({ icon, title, subtitle, onClear, onSave, saveLabel = 'Save', clearLabel = 'Clear Form', saving = false, onSavePrint, savePrintLabel = 'Save & Print' }) {
+// mobileTotal: shown only on phones, in the Save bar that stays at the bottom of the screen
+export function FormHeader({ icon, title, subtitle, onClear, onSave, saveLabel = 'Save', clearLabel = 'Clear Form', saving = false, onSavePrint, savePrintLabel = 'Save & Print', mobileTotal }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 mb-2 pb-1.5 border-b border-gray-200">
+    <div className="form-head flex flex-wrap items-center gap-2 mb-2 pb-1.5 border-b border-gray-200">
       <span className="form-icon w-8 h-8 shrink-0 rounded-lg bg-slate-700 flex items-center justify-center text-white">{icon}</span>
       <div className="flex-1 min-w-0">
         <h3 className="text-lg font-extrabold text-gray-900 leading-tight">{title}</h3>
-        {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
+        {subtitle && <p className="form-subtitle text-xs text-gray-500">{subtitle}</p>}
       </div>
-      <div className="w-full sm:w-auto sm:ml-auto flex gap-2">
+      <div className="form-actions w-full sm:w-auto sm:ml-auto flex flex-wrap sm:flex-nowrap gap-2">
+        {mobileTotal && <div className="form-actions-total w-full sm:hidden">{mobileTotal}</div>}
         {onSavePrint && (
           <button onClick={onSavePrint} disabled={saving} className="form-save flex-1 sm:flex-none px-4 py-2 text-sm font-bold text-white bg-blue-600 rounded-md shadow hover:bg-blue-700 disabled:bg-blue-300 transition-colors">
             {savePrintLabel}
