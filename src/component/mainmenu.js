@@ -107,11 +107,11 @@ function NavItem({ icon, label, children, active, onClick, open: openProp, onTog
         <button
           onClick={() => setOpen(o => !o)}
           className={`w-full flex items-center justify-between px-3 py-1 rounded-lg cursor-pointer transition-all duration-200 text-sm font-medium ${
-            active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+            active ? 'bg-blue-600/30 text-white font-semibold ring-1 ring-inset ring-blue-500' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
           }`}
         >
           <div className="flex items-center">
-            <span className="w-6 h-6 bg-slate-700 rounded-lg flex items-center justify-center mr-3">
+            <span className={`w-6 h-6 rounded-lg flex items-center justify-center mr-3 ${active ? 'bg-blue-500' : 'bg-slate-700'}`}>
               {icon}
             </span>
             {label}
@@ -4891,7 +4891,8 @@ export default function MainMenu() {
     : ['purchase-report', 'sales-report'].includes(v) ? 'reports'
     : ['stock-ledger', 'stock-summary', 'stock-value', 'stock-vs-payable'].includes(v) ? 'stock' : null);
   const [openGroup, setOpenGroup] = useState(() => groupOf(activeView));
-  useEffect(() => { const g = groupOf(activeView); if (g) setOpenGroup(g); }, [activeView]);
+  // A new page closes the other group; only the group of the open page stays expanded
+  useEffect(() => { setOpenGroup(groupOf(activeView)); }, [activeView]);
   const viewTitles = {
     'purchase-data-entry': ['Data Entry', 'Purchase Data Entry'],
     'sales-data-entry':    ['Data Entry', 'Sales Data Entry'],
