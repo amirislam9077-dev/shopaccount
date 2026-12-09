@@ -234,3 +234,18 @@ main .report-filters { margin: 0.3rem 1rem !important; padding: 0.35rem 0.6rem !
 main .report-filters label { font-size: 11px !important; margin-bottom: 0.1rem !important; }
 main .report-filters input:not([type="date"]):not([type="checkbox"]),
 main .report-filters select { height: 1.75rem !important; font-size: 0.8rem !important; padding: 0 0.45rem !important; }
+
+/* ── Narrow phones (iPhone with Display Zoom or Bold Text, small Androids): nothing breaks onto a second line ── */
+@media (max-width: 639px) {
+  .sale-form .form-actions button, .purchase-form .form-actions button { flex: 1 1 0; min-width: 0; }
+  .form-tools .tool-buttons { flex-wrap: nowrap; }
+}
+@media (max-width: 360px) {
+  .sale-form .form-actions, .purchase-form .form-actions { gap: 6px; }
+  .sale-form .form-actions button, .purchase-form .form-actions button { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+  .form-tools .tool-buttons { gap: 4px; }
+  .form-tools .tool-buttons button { padding: 4px 7px; font-size: 11px; gap: 3px; }
+  .xl-one input:not([type="checkbox"]):not([type="radio"]),
+  .xl-one select { padding-left: 8px !important; padding-right: 6px !important; }
+  .xl-rows.m-2col, .xl-rows.m-3col { column-gap: 6px !important; }
+}
