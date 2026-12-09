@@ -1,3 +1,6 @@
+/* Phones: keep the text at the size the app sets; stops the phone from enlarging it on its own */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
@@ -180,9 +183,10 @@ main .report-filters.flush { margin: 0 !important; }
   /* ── Phones: easy data entry ── */
   /* big boxes; 16px text also stops the phone from zooming in when a box is tapped */
   .xl-one input:not([type="checkbox"]):not([type="radio"]),
-  .xl-one select { font-size: 16px !important; min-height: 44px; }
-  .xl-one label { font-size: 13px; }
-  .xl-one .section-body { padding: 10px; }
+  .xl-one select { font-size: 16px !important; min-height: 38px; height: 38px; padding-top: 4px !important; padding-bottom: 4px !important; }
+  .xl-one label { font-size: 12px; margin-bottom: 2px; }
+  .xl-one .section-body { padding: 8px 10px; }
+  .xl-rows { row-gap: 6px !important; }
 
   /* short fields side by side: m-2col rows put m-half fields two to a line, m-3col rows three to a line */
   .xl-rows.m-2col { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 8px; }
@@ -203,7 +207,8 @@ main .report-filters.flush { margin: 0 !important; }
     background: #fff; border-top: 1px solid #e5e7eb; box-shadow: 0 -4px 14px rgba(0, 0, 0, .12);
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   }
-  .sale-form .form-actions button, .purchase-form .form-actions button { padding-top: 12px; padding-bottom: 12px; font-size: 15px; }
+  .sale-form .form-actions button, .purchase-form .form-actions button { padding-top: 9px; padding-bottom: 9px; font-size: 14px; white-space: nowrap; }
+  main:has(.sale-form), main:has(.purchase-form) { padding-bottom: 110px !important; }
 }
 
 /* ── Reports: the table gets the whole screen ──
