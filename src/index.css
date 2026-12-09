@@ -249,3 +249,84 @@ main .report-filters select { height: 1.75rem !important; font-size: 0.8rem !imp
   .xl-one select { padding-left: 8px !important; padding-right: 6px !important; }
   .xl-rows.m-2col, .xl-rows.m-3col { column-gap: 6px !important; }
 }
+
+/* ── Data entry bar under the header: Sale, Purchase, Party Payment, Expenses (reports stay in the left menu) ── */
+.entry-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; background: #fff; border-bottom: 1px solid #e5e7eb;
+  overflow-x: auto; scrollbar-width: none;
+}
+.entry-bar::-webkit-scrollbar { display: none; }
+.entry-bar-label {
+  flex: none; margin-right: 4px; font-size: 11px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: #94a3b8;
+}
+.entry-bar-btn {
+  --tone: #334155;
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 8px; border: 1px solid #e2e8f0;
+  background: #fff; color: #334155; font-size: 14px; font-weight: 600;
+  white-space: nowrap; transition: background .15s, color .15s, border-color .15s, box-shadow .15s;
+}
+.entry-bar-btn svg { color: var(--tone); }
+.entry-bar-btn:hover { border-color: var(--tone); color: var(--tone); }
+.entry-bar-btn.active { background: var(--tone); border-color: var(--tone); color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+.entry-bar-btn.active svg { color: #fff; }
+.entry-sale     { --tone: #0f766e; }
+.entry-purchase { --tone: #1d4ed8; }
+.entry-payment  { --tone: #b45309; }
+.entry-expense  { --tone: #be123c; }
+@media (min-width: 1024px) { .entry-bar { padding-left: 24px; padding-right: 24px; } }
+@media (max-width: 639px) {
+  .entry-bar { padding: 6px 8px; gap: 6px; }
+  .entry-bar-label { display: none; }
+  .entry-bar-btn { flex: 1 1 0; min-width: 0; justify-content: center; gap: 4px; padding: 7px 4px; font-size: 13px; }
+  .entry-bar-btn svg { flex: none; }
+}
+.entry-short { display: none; }
+@media (max-width: 639px) { .entry-long { display: none; } .entry-short { display: inline; } }
+@media (max-width: 360px) {
+  .entry-bar { gap: 4px; padding: 6px; }
+  .entry-bar-btn { font-size: 12px; }
+  .entry-bar-btn svg { display: none; }
+}
+
+/* Data entry bar: same dark blue as the left menu, buttons in the centre */
+.entry-bar { justify-content: center; background: #0f172a; border-bottom: 1px solid #1e293b; }
+.entry-bar-label { color: #64748b; }
+.entry-bar-btn { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+.entry-bar-btn svg { color: var(--tone); filter: brightness(1.35); }
+.entry-bar-btn.active svg { filter: none; }
+.entry-bar-btn:hover { background: #334155; border-color: var(--tone); color: #fff; }
+.entry-bar-btn:hover svg { color: #fff; }
+.entry-bar-btn.active { background: var(--tone); border-color: var(--tone); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .15), 0 2px 8px rgba(0, 0, 0, .35); }
+.entry-sale     { --tone: #0d9488; }
+.entry-purchase { --tone: #2563eb; }
+.entry-payment  { --tone: #d97706; }
+.entry-expense  { --tone: #e11d48; }
+
+/* New entries (saved from this browser in the last day): green row edge and a NEW badge next to the ID */
+tr.new-row > td { background-color: #ecfdf5 !important; }
+tr.new-row > td:first-child { box-shadow: inset 4px 0 0 #10b981; }
+@media print { .new-badge { display: none !important; } tr.new-row > td { background: none !important; box-shadow: none !important; } }
+/* A table inside a sideways-scrolling box sticks to that box, not to the page: its header row must sit at the
+   box's top, or it covers the first row (the newest entry) */
+main .report-table-area .overflow-x-auto > table > thead.sticky { top: 0 !important; }
+
+/* "+ New Party" / "+ New Design" in the data entry bar */
+.entry-bar-sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: #334155; }
+.entry-add { --tone: #64748b; border-style: dashed; border-color: #475569; color: #e2e8f0; }
+.entry-add:hover { border-style: solid; border-color: #94a3b8; }
+.entry-plus { font-size: 16px; font-weight: 800; line-height: 1; color: #38bdf8; }
+@media (max-width: 639px) {
+  .entry-bar { flex-wrap: wrap; }
+  .entry-bar-sep { display: none; }
+  .entry-bar-btn:not(.entry-add) { flex-basis: 22%; }
+  .entry-add { flex: 1 1 45%; padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+}
+/* New entries stand out more: stronger green, bold text, a short glow when the list appears */
+tr.new-row > td { background-color: #bbf7d0 !important; font-weight: 600; animation: new-row-glow 1.2s ease-in-out 3; }
+tr.new-row > td:first-child { box-shadow: inset 5px 0 0 #059669; }
+tr.new-row:hover > td { background-color: #a7f3d0 !important; }
+@keyframes new-row-glow { 0%, 100% { background-color: #bbf7d0; } 50% { background-color: #6ee7b7; } }
+@media print { tr.new-row > td { font-weight: inherit; animation: none; } }

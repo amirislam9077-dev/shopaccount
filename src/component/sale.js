@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useState, useEffect, useRef } from 'react';
+import { markNew, isNew, NewBadge } from './newentries';
 import { fmtNum, findDuplicateDesign, titleCase, nowTime, useClock, withTime, designKey } from './format';
 import JsBarcode from 'jsbarcode';
 import PhoneInput, { formatPhone, withContact, lookupPartyInfo } from './phoneinput';
@@ -523,6 +524,7 @@ function SaleDataEntry({ nextId, onSaved, sales, designs, purchases, onAddParty,
         }
         throw new Error(err.error || 'Failed to save');
       }
+      if (!editId) { try { markNew('sale', JSON.parse(responseText).id); } catch { /* no id in the reply: no badge */ } }
       
       addToHistory('salePieces', salePieces);
       addToHistory('saleRate', saleRate);
@@ -1342,7 +1344,7 @@ function SaleTable({ sales, onDelete, onUpdate, onEdit, parties = [], designs = 
                   checked={paged.length > 0 && paged.every(s => selected.includes(s.dbId))}
                   className="rounded border-gray-300" />
               </th>
-              {['Sale ID','Date & Time','Party','Pieces','Sale Rate','Discount %','Discount Rs','Total Rs','Design','Barcode','Actions'].map(h => (
+              {['Sale ID','Date & Time','Party','Pieces','Sale Rate','Discount %','Discount Rs','Total Rs','Design Name','Design Code','Barcode','Actions'].map(h => (
                 <th key={h} className="px-3 py-2 text-left font-semibold text-gray-700 uppercase tracking-wider">{h}</th>
               ))}
             </tr>
@@ -1350,13 +1352,13 @@ function SaleTable({ sales, onDelete, onUpdate, onEdit, parties = [], designs = 
           <tbody className="bg-white divide-y divide-gray-200">
             {/* every row is rendered so Print / PDF / Excel get them all; off-page rows are hidden */}
             {filtered.map((sale, i) => (
-              <tr key={sale.dbId} className={`hover:bg-gray-50 ${pageCls(i, page)}`}>
+              <tr key={sale.dbId} className={`hover:bg-gray-50 ${pageCls(i, page)}${isNew('sale', sale.dbId) ? ' new-row' : ''}`}>
                 <td className="px-3 py-2">
                   <input type="checkbox" checked={selected.includes(sale.dbId)}
                     onChange={() => setSelected(sel => sel.includes(sale.dbId) ? sel.filter(s => s !== sale.dbId) : [...sel, sale.dbId])}
                     className="rounded border-gray-300" />
                 </td>
-                <td className="px-3 py-2 font-medium text-gray-900">{sale.id}</td>
+                <td className="px-3 py-2 font-medium text-gray-900 whitespace-nowrap">{sale.id}{isNew('sale', sale.dbId) && <NewBadge />}</td>
                 <td className="px-3 py-2 text-gray-600">{withTime(isoToDisplay((sale.date||'').slice(0,10)), sale.time)}</td>
                 <td className="px-3 py-2 text-gray-900">{sale.party}</td>
                 <td className="px-3 py-2 text-gray-900">{sale.pieces}</td>
@@ -1364,7 +1366,8 @@ function SaleTable({ sales, onDelete, onUpdate, onEdit, parties = [], designs = 
                 <td className="px-3 py-2 text-gray-900">{sale.discount}%</td>
                 <td className="px-3 py-2 font-medium text-red-600">Rs {fmtNum(parseFloat(sale.discountRs||0))}</td>
                 <td className="px-3 py-2 font-medium text-green-700">Rs {fmtNum(sale.total)}</td>
-                <td className="px-3 py-1.5"><div className="font-medium text-blue-700 leading-tight">{sale.designName}</div><div className="text-[10px] text-gray-500 leading-tight">{sale.designCode}</div></td>
+                <td className="px-3 py-2 font-semibold text-blue-700 whitespace-nowrap">{sale.designName}</td>
+                <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{sale.designCode}</td>
                 <td className="px-3 py-1"><BarcodeMini value={sale.barcode} /></td>
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-2">
@@ -1391,7 +1394,7 @@ function SaleTable({ sales, onDelete, onUpdate, onEdit, parties = [], designs = 
                 <td colSpan={2}></td>
                 <td className="px-3 py-2 font-bold whitespace-nowrap text-red-600">Rs {Math.round(paged.reduce((a, s) => a + (parseFloat(s.discountRs) || 0), 0)).toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
                 <td className="px-3 py-2 font-bold whitespace-nowrap text-green-700">Rs {Math.round(paged.reduce((a, s) => a + (parseFloat(s.total) || 0), 0)).toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
-                <td colSpan={3}></td>
+                <td colSpan={4}></td>
               </tr>
             </tfoot>
           )}

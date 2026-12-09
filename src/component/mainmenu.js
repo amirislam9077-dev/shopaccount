@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { fmtNum, findDuplicateDesign, titleCase, designKey, nowTime, supplierFinder, stockAtCost, timeToDisplay, useClock, withTime } from './format';
 import JsBarcode from 'jsbarcode';
 import SaleEntry from './sale';
@@ -8,6 +8,7 @@ import StockValue from './stockvalue';
 import StockVsPayable from './position';
 import PhoneInput, { withContact, lookupPartyInfo } from './phoneinput';
 import SectionCard, { sectionIcons, FormHeader, formIcons } from './sectioncard';
+import { markNew, isNew, NewBadge } from './newentries';
 import ReportToolbar, { REPORT_START_DATE } from './reportexport';
 import DayBook from './daybook';
 import { downloadBackup } from './backup';
@@ -218,7 +219,7 @@ function BarcodeCanvas({ value, designCode, saleRate }) {
 
 // ── purchase data entry form ──────────────────────────────────────────────────
 
-function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDeleteParty, onAddDesign, onDeleteDesign, onRenameParty, onRenameDesign, products }) {
+function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDeleteParty, onAddDesign, onDeleteDesign, onRenameParty, onRenameDesign, products, addRequest, onAddHandled }) {
   const clock = useClock();
   const [form, setForm] = useState({
     idNo: nextId || generateId(1),
@@ -253,6 +254,12 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
   }, [nextId]);
   const [showPartyModal, setShowPartyModal] = useState(false);
   const [showDesignModal, setShowDesignModal] = useState(false);
+  // "+ New Party" / "+ New Design" in the top bar: addRequest = { what: 'party' | 'design', n }
+  useEffect(() => {
+    if (addRequest?.what === 'party') setShowPartyModal(true);
+    if (addRequest?.what === 'design') setShowDesignModal(true);
+    if (addRequest && onAddHandled) onAddHandled();   // asked once: coming back to Purchase Entry later does not open it again
+  }, [addRequest, onAddHandled]);
   const [scanCode, setScanCode] = useState('');
   const [scanMsg, setScanMsg]   = useState(null);   // { ok, text }
 
@@ -427,6 +434,7 @@ function PurchaseDataEntry({ nextId, onSaved, parties, designs, onAddParty, onDe
       const data = await res.json();
       if (res.status === 409) { showError(data.error, data.detail); return; }
       if (!res.ok) throw new Error(data.error || 'Save failed');
+      markNew('purchase', data.id);
       addToHistory('pieces', pieces);
       addToHistory('wholeSaleRate', wholeSaleRate);
       addToHistory('saleRate', saleRate);
@@ -1165,13 +1173,13 @@ function ProductTable({ products, onDelete, onReload, parties = [], designs = []
             )}
             {/* every row is rendered so Print / PDF / Excel get them all; off-page rows are hidden */}
             {filtered.map((p, i) => (
-              <tr key={p.id} className={`hover:bg-gray-50 ${pageCls(i, page)}`}>
+              <tr key={p.id} className={`hover:bg-gray-50 ${pageCls(i, page)}${isNew('purchase', p.id) ? ' new-row' : ''}`}>
                 <td className="px-3 py-2">
                   <input type="checkbox" checked={selected.includes(p.id)}
                     onChange={() => setSelected(sel => sel.includes(p.id) ? sel.filter(s => s !== p.id) : [...sel, p.id])}
                     className="rounded border-gray-300" />
                 </td>
-                <td className="px-3 py-2 font-medium text-gray-900 whitespace-nowrap">{p.idNo}</td>
+                <td className="px-3 py-2 font-medium text-gray-900 whitespace-nowrap">{p.idNo}{isNew('purchase', p.id) && <NewBadge />}</td>
                 <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{withTime(isoToDisplay((p.date||'').slice(0,10)), p.time)}</td>
                 <td className="px-3 py-2 text-gray-900 whitespace-nowrap">{p.partyName}</td>
                 <td className="px-3 py-2 text-gray-900 whitespace-nowrap">{p.challanNo}</td>
@@ -1538,6 +1546,7 @@ function PaymentEntry({ parties, mode = 'party' }) {
         ? await apiFetch(`${API_PAY}/api/payments/${editId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         : await apiFetch(`${API_PAY}/api/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error('Save failed');
+      if (!editId) markNew('payment', (await res.json().catch(() => ({}))).id);
       if (print) {
         printReceipt(paymentVoucherHtml({
           paymentId,
@@ -1939,9 +1948,9 @@ function PaymentEntry({ parties, mode = 'party' }) {
                   <tr><td colSpan={10} className="px-3 py-8 text-center text-gray-400">{isExpense ? 'No expenses found' : 'No payments found'}</td></tr>
                 )}
                 {displayPayments.map((p, i) => (
-                  <tr key={p.payment_id} className={`hover:bg-blue-50 ${editId === p.payment_id ? 'bg-slate-50 ring-1 ring-slate-300' : ''}`}>
+                  <tr key={p.payment_id} className={`hover:bg-blue-50 ${editId === p.payment_id ? 'bg-slate-50 ring-1 ring-slate-300' : ''}${isNew('payment', p.id) ? ' new-row' : ''}`}>
                     <td className="px-3 py-2 text-gray-400">{i + 1}</td>
-                    <td className="px-3 py-2 font-semibold text-blue-700">{p.payment_id}</td>
+                    <td className="px-3 py-2 font-semibold text-blue-700 whitespace-nowrap">{p.payment_id}{isNew('payment', p.id) && <NewBadge />}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-gray-700">{withTime(isoToDisplay((p.payment_date || '').slice(0, 10)), p.payment_time)}</td>
                     <td className="px-3 py-2">
                       {p.payment_type ? (
@@ -4860,8 +4869,15 @@ function SummaryReportForm({ products, parties }) {
 
 // ── main component ────────────────────────────────────────────────────────────
 
+// screens a link can open directly, e.g. the admin's "Daily Entry" opens ?view=day-book
+const OPENABLE_VIEWS = ['day-book', 'sales-data-entry', 'purchase-data-entry', 'party-payment', 'expenses'];
+
 export default function MainMenu() {
-  const [activeView, setActiveView] = useState('sales-data-entry');
+  const [activeView, setActiveView] = useState(() => {
+    const asked = new URLSearchParams(window.location.search).get('view');
+    if (asked) window.history.replaceState(window.history.state, '', window.location.pathname);
+    return asked && OPENABLE_VIEWS.includes(asked) ? asked : 'sales-data-entry';
+  });
   const mainRef = useRef(null);
   // every screen change is a browser-history step: Back / the browser's back button return to the previous screen
   const viewRef = useRef(activeView);
@@ -5031,38 +5047,30 @@ export default function MainMenu() {
     ),
   };
 
-  // One sidebar button opens Sale / Purchase entry (and one opens Party Payment / Expenses);
-  // these tabs switch between the two forms
-  const tabBar = (tabs, extraCls = '') => (
-    <div role="tablist" aria-label="Entry type" className={`mb-3 inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm ${extraCls}`}>
-      {tabs.map(([view, label]) => {
-        const on = activeView === view;
-        return (
-          <button key={view} type="button" role="tab" aria-selected={on} onClick={() => go(view)}
-            className={`rounded-md px-5 py-1.5 text-sm font-semibold transition-colors ${on ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}`}>
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-  const entryTabs = tabBar([['sales-data-entry', 'Sale'], ['purchase-data-entry', 'Purchase']]);
-  const paymentTabs = <div className="px-2 sm:px-4 pt-2 -mb-2">{tabBar([['party-payment', 'Party Payment'], ['expenses', 'Expenses']])}</div>;
+  // Data entry lives in the bar under the header; the left menu keeps the reports
+  const [addRequest, setAddRequest] = useState(null);
+  const clearAddRequest = useCallback(() => setAddRequest(null), []);
+  const askToAdd = what => { setAddRequest(r => ({ what, n: (r?.n || 0) + 1 })); go('purchase-data-entry'); };
+  const entryLinks = [
+    ['sales-data-entry', 'Sale Entry', formIcons.sale, 'entry-sale', 'Sale'],
+    ['purchase-data-entry', 'Purchase Entry', formIcons.purchase, 'entry-purchase', 'Purchase'],
+    ['party-payment', 'Party Payment', formIcons.payment, 'entry-payment', 'Payment'],
+    ['expenses', 'Expenses', formIcons.payment, 'entry-expense', 'Expense'],
+  ];
 
   function renderContent() {
     switch (activeView) {
       case 'purchase-data-entry':
         return (
           <div className="theme-purchase">
-            {entryTabs}
-            <PurchaseDataEntry nextId={nextId} onSaved={loadProducts} parties={parties} designs={designs} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} onRenameParty={(o, n) => setParties(p => p.map(x => x.name === o ? { ...x, name: n } : x))} onRenameDesign={(o, n) => setDesigns(d => d.map(x => x === o ? n : x))} products={products} />
+            <PurchaseDataEntry nextId={nextId} onSaved={loadProducts} parties={parties} designs={designs} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} onRenameParty={(o, n) => setParties(p => p.map(x => x.name === o ? { ...x, name: n } : x))} onRenameDesign={(o, n) => setDesigns(d => d.map(x => x === o ? n : x))} products={products} addRequest={addRequest} onAddHandled={clearAddRequest} />
             <ProductTable products={products} onDelete={deleteProduct} onReload={loadProducts} parties={parties} designs={designs} onAddParty={party => setParties(p => [...p, party])} onAddDesign={name => setDesigns(d => [...d, name])} />
           </div>
         );
-      case 'sales-data-entry': return <>{entryTabs}<SaleEntry parties={parties} designs={designs} purchases={products} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} /></>;
+      case 'sales-data-entry': return <><SaleEntry parties={parties} designs={designs} purchases={products} onAddParty={party => setParties(p => [...p, party])} onDeleteParty={name => setParties(p => p.filter(x => x.name !== name))} onAddDesign={name => setDesigns(d => [...d, name])} onDeleteDesign={name => setDesigns(d => d.filter(x => x !== name))} /></>;
       case 'payment-data-entry': return <PaymentEntry parties={parties} mode="party" />;
-      case 'party-payment': return <>{paymentTabs}<PaymentEntry key="party" parties={parties} mode="party" /></>;
-      case 'expenses': return <>{paymentTabs}<PaymentEntry key="expense" parties={parties} mode="expense" /></>;
+      case 'party-payment': return <><PaymentEntry key="party" parties={parties} mode="party" /></>;
+      case 'expenses': return <><PaymentEntry key="expense" parties={parties} mode="expense" /></>;
       case 'purchase-report': return <PurchaseReport />;
       case 'sales-report': return <SaleReport />;
       case 'payment-report': return <PaymentReport />;
@@ -5122,16 +5130,28 @@ export default function MainMenu() {
         </div>
       </header>
 
+      <nav className="entry-bar no-print" aria-label="Data entry">
+        <span className="entry-bar-label">Data Entry</span>
+        {entryLinks.map(([view, label, icon, tone, short]) => (
+          <button key={view} type="button" onClick={() => go(view)} aria-current={activeView === view ? 'page' : undefined}
+            className={`entry-bar-btn ${tone}${activeView === view ? ' active' : ''}`}>
+            {icon}<span className="entry-long">{label}</span><span className="entry-short">{short}</span>
+          </button>
+        ))}
+        <span className="entry-bar-sep" aria-hidden="true" />
+        <button type="button" onClick={() => askToAdd('party')} className="entry-bar-btn entry-add" title="Add a new party (opens Purchase Entry)">
+          <span className="entry-plus">+</span><span className="entry-long">New Party</span><span className="entry-short">Party</span>
+        </button>
+        <button type="button" onClick={() => askToAdd('design')} className="entry-bar-btn entry-add" title="Add a new design (opens Purchase Entry)">
+          <span className="entry-plus">+</span><span className="entry-long">New Design</span><span className="entry-short">Design</span>
+        </button>
+      </nav>
+
       <div className="app-body flex flex-1 min-h-0">
         {/* Sidebar: fixed drawer on small screens, normal column from lg up */}
         {menuOpen && <div className="no-print lg:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setMenuOpen(false)} />}
         <nav className={`no-print fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-slate-900 shadow-lg flex flex-col overflow-y-auto transition-transform duration-200 lg:static lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="px-3 py-2 space-y-0.5 flex-1">
-            <NavItem icon={navIcons.dataEntry} label="Data Entry" open={openGroup === 'data'} onToggle={() => setOpenGroup(g => g === 'data' ? null : 'data')} active={['purchase-data-entry','sales-data-entry','party-payment','expenses'].includes(activeView)}>
-              <SubNavItem label="Sale / Purchase Entry" active={activeView === 'sales-data-entry' || activeView === 'purchase-data-entry'} onClick={() => go('sales-data-entry')} />
-              <SubNavItem label="Payment / Expenses" active={activeView === 'party-payment' || activeView === 'expenses'} onClick={() => go('party-payment')} />
-            </NavItem>
-
             <NavItem icon={navIcons.reports} label="Sales & Purchase Report" open={openGroup === 'reports'} onToggle={() => setOpenGroup(g => g === 'reports' ? null : 'reports')} active={['purchase-report','sales-report'].includes(activeView)}>
               <SubNavItem label="Purchase Report" active={activeView === 'purchase-report'} onClick={() => go('purchase-report')} />
               <SubNavItem label="Sales Report" active={activeView === 'sales-report'} onClick={() => go('sales-report')} />
